@@ -49,11 +49,17 @@
             <div th:if="${calendarMessage}" class="alert alert-info" role="status"
                 th:text="${calendarMessage}">
             </div>
-        
-        <div class="customer-welcome-card">
+            <div th:if="${emailMessage}" class="alert alert-info" role="status"
+                th:text="${emailMessage}">
+            </div>
+            <div th:if="${smsMessage}" class="alert alert-info" role="status"
+                th:text="${smsMessage}">
+            </div>
+          
+         <div class="customer-welcome-card">
             <h1>Appointment Details</h1>
             <p>View your booking information and appointment details</p>
-        </div>
+          </div>
 
         <!--Customer Information-->
         <div class="card shadow-sm mb-4">
