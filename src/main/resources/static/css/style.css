@@ -396,8 +396,6 @@ button:disabled { cursor: default; opacity: .65; }
     }
 }
 
-/* Login and Registration - BookEasy green theme */
-
 .auth-left {
     background-color: #f1f3ec;
 }
@@ -451,9 +449,6 @@ button:disabled { cursor: default; opacity: .65; }
     outline-color: #294b3b;
 }
 
-
-/* Match registration dropdowns to text inputs */
-
 .auth-form .form-group select {
     width: 100%;
     min-height: 48px;
@@ -472,7 +467,6 @@ button:disabled { cursor: default; opacity: .65; }
     padding-right: 40px;
 }
 
-/* Consistent outlined green buttons */
 .btn-outline-success {
     color: #294b3b;
     border-color: #294b3b;
