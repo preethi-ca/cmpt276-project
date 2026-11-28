@@ -60,12 +60,20 @@ public class JpaSalonStore implements SalonStore {
     @Override
     @Transactional
     public <T> T withSalonForUpdate(String ownerId, Function<Salon, T> edit) {
-        SalonEntity entity = repository.findByOwnerId(ownerId).orElse(null);
+        return edit.apply(lockAndRead(repository.findByOwnerId(ownerId).orElse(null)));
+    }
+
+    @Override
+    public Salon lockForBooking(String id) {
+        return lockAndRead(entityManager.find(SalonEntity.class, id));
+    }
+
+    private Salon lockAndRead(SalonEntity entity) {
         if (entity == null) {
-            return edit.apply(null);
+            return null;
         }
         entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
-        return edit.apply(toSalon(entity));
+        return toSalon(entity);
     }
 
     @Override

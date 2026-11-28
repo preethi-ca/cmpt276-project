@@ -61,6 +61,7 @@ class BookingServiceTests {
 
         when(ownerService.findPublicSalonBySlug("magiccuts-salon"))
             .thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
         when(salon.getServices())
             .thenReturn(List.of(service));
         when(service.getId())
@@ -104,6 +105,7 @@ class BookingServiceTests {
 
         when(ownerService.findPublicSalonBySlug("magiccuts-salon"))
             .thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
 
         when(selectedService.getId())
             .thenReturn("service1");
@@ -165,6 +167,7 @@ class BookingServiceTests {
             .thenReturn(Optional.of(customer));
         when(ownerService.findPublicSalonBySlug("magiccuts-salon"))
             .thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
         when(selectedService.getId())
             .thenReturn("service1");
         when(selectedService.getDurationMinutes()).thenReturn(90);
@@ -209,6 +212,7 @@ class BookingServiceTests {
         when(appointmentRepository.findByIdAndCustomer(42, customer))
             .thenReturn(Optional.of(appointment));
         when(ownerService.findPublicSalon("salon1")).thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
         when(appointmentRepository.findBySalonIdAndAppointmentDate("salon1", date))
             .thenReturn(List.of(appointment));
         when(appointmentRepository.save(appointment)).thenReturn(appointment);
@@ -249,6 +253,7 @@ class BookingServiceTests {
         when(appointmentRepository.findByIdAndCustomer(42, customer))
             .thenReturn(Optional.of(appointment));
         when(ownerService.findPublicSalon("salon1")).thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
         when(appointmentRepository.findBySalonIdAndAppointmentDate("salon1", date))
             .thenReturn(List.of(bookedAppointment));
 

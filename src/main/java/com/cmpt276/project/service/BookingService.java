@@ -3,6 +3,7 @@ package com.cmpt276.project.service;
 import java.time.LocalDate;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import com.cmpt276.project.model.Account;
 import com.cmpt276.project.model.Appointment;
@@ -39,8 +40,8 @@ public class BookingService {
         this.ownerService = ownerService;
     }
 
-    // Book a new appointment
-    @Transactional
+    // Use a fresh view of appointments after acquiring the same salon lock used for rescheduling.
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Appointment bookAppointment(String serviceId, String salonSlug, String appointmentDate,
             String appointmentTime, String customerEmail) {
         Optional<Account> customerOpt = accountRepository.findByEmail(customerEmail);
@@ -49,7 +50,7 @@ public class BookingService {
         }
         Account customer = customerOpt.get();
 
-        Salon salon = ownerService.findPublicSalonBySlug(salonSlug);
+        Salon salon = ownerService.lockSalonForBooking(ownerService.findPublicSalonBySlug(salonSlug));
         SalonService selectedService = null;
         for (SalonService service : salon.getServices()) {
             if (service.getId().equals(serviceId)) {
@@ -90,7 +91,7 @@ public class BookingService {
     }
 
     // Update an appointment's date and time without changing its service (edit page)
-    @Transactional
+    @Transactional(isolation = Isolation.READ_COMMITTED)
     public Appointment updateAppointment(int appointmentId, String appointmentDate, String appointmentTime,
             String customerEmail) {
         Optional<Account> customerOpt = accountRepository.findByEmail(customerEmail);
@@ -116,7 +117,7 @@ public class BookingService {
             throw new IllegalArgumentException("Sorry, this appointment time has already passed.");
         }
 
-        Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
+        Salon salon = ownerService.lockSalonForBooking(ownerService.findPublicSalon(appointment.getSalonId()));
         List<String> availableTimes = getAvailableTimes(salon, date, appointment.getDurationMinutes(), appointment.getId());
         if (!availableTimes.contains(appointmentTime)) {
             throw new IllegalArgumentException("Sorry, this appointment time is no longer available.");

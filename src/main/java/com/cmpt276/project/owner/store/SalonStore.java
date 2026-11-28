@@ -14,4 +14,6 @@ public interface SalonStore {
 
     void save(Salon salon);
     Salon findBySlug(String slug);
+
+    Salon lockForBooking(String id);
 }

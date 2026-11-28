@@ -27,7 +27,13 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -42,7 +48,9 @@ import org.springframework.ui.ExtendedModelMap;
 import org.springframework.validation.BeanPropertyBindingResult;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.matchesPattern;
 import static org.hamcrest.Matchers.not;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
@@ -95,7 +103,10 @@ class Cmpt276ProjectApplicationTests {
         String upload = "/owner/profile/photos";
         mvc.perform(get("/owner/profile").with(signedIn)).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Choose photos")))
-                .andExpect(content().string(containsString("No photos selected")));
+                .andExpect(content().string(containsString("No photos selected")))
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<form(?=[^>]*action=\"/owner/profile/photos\")"
+                                + "(?=[^>]*\\sdata-submit-guard\\b)[^>]*>.*")));
         byte[] png = Base64.getDecoder().decode(
                 "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGMwK1gCAAIqAUsxPtcIAAAAAElFTkSuQmCC");
         var photo = new MockMultipartFile("photos", "salon.png", "image/png", png);
@@ -103,6 +114,10 @@ class Cmpt276ProjectApplicationTests {
                 .andExpect(status().is3xxRedirection());
         var ids = owners.getGalleryPhotoIds(salon.getId());
         assertEquals(1, ids.size());
+        mvc.perform(get("/owner/profile").with(signedIn)).andExpect(status().isOk())
+                .andExpect(content().string(matchesPattern(
+                        "(?s).*<form(?=[^>]*action=\"/owner/profile/photos/" + ids.get(0) + "/remove\")"
+                                + "(?=[^>]*\\sdata-submit-guard\\b)[^>]*>.*")));
         String publicPath = "/salons/" + salon.getSlug() + "/photos/" + ids.get(0);
         mvc.perform(get("/salons/" + salon.getSlug())).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Salon Gallery")))
@@ -124,6 +139,34 @@ class Cmpt276ProjectApplicationTests {
                 .andExpect(status().is3xxRedirection());
         mvc.perform(get(publicPath)).andExpect(status().isNotFound());
         assertEquals(4, owners.getGalleryPhotoIds(salon.getId()).size());
+    }
+
+    @Test
+    void rejectsInvalidPhotoContentEvenWhenSubmittedAsPng() throws Exception {
+        createOwnerAndSalon();
+        Salon salon = store.findByOwnerId(ownerId);
+        var invalidPhoto = new MockMultipartFile("photos", "invalid.png", "image/png",
+                new byte[] {1, 2, 3, 4});
+
+        mvc.perform(multipart("/owner/profile/photos").file(invalidPhoto)
+                        .with(user(owner.getEmail()).roles("SALONOWNER")).with(csrf()))
+                .andExpect(redirectedUrl("/owner/profile#salon-photos"))
+                .andExpect(flash().attribute("photoError", "Choose a valid JPEG or PNG photo."));
+        assertTrue(owners.getGalleryPhotoIds(salon.getId()).isEmpty());
+    }
+
+    @Test
+    void rejectsPhotoAboveFiveMegabytes() throws Exception {
+        createOwnerAndSalon();
+        Salon salon = store.findByOwnerId(ownerId);
+        var oversizedPhoto = new MockMultipartFile("photos", "oversized.png", "image/png",
+                new byte[5 * 1024 * 1024 + 1]);
+
+        mvc.perform(multipart("/owner/profile/photos").file(oversizedPhoto)
+                        .with(user(owner.getEmail()).roles("SALONOWNER")).with(csrf()))
+                .andExpect(redirectedUrl("/owner/profile#salon-photos"))
+                .andExpect(flash().attribute("photoError", "Choose a non-empty photo of 5 MB or less."));
+        assertTrue(owners.getGalleryPhotoIds(salon.getId()).isEmpty());
     }
 
     @Test
@@ -399,6 +442,71 @@ class Cmpt276ProjectApplicationTests {
         assertTrue(owners.setOpeningHours(ownerId, closed, errors(closed, "hoursForm")));
         assertTrue(bookings.getAvailableTimes(store.findByOwnerId(ownerId), monday, duration, null).isEmpty());
         assertTrue(appointments.findById(booked.getId()).isPresent());
+    }
+
+    @ParameterizedTest(name = "competing request is a reschedule: {0}")
+    @ValueSource(booleans = {false, true})
+    void rejectsOverlappingBookingOrRescheduleWhileAnotherBookingCommits(
+            boolean reschedule, @Autowired PlatformTransactionManager transactions) throws Exception {
+        createOwnerAndSalon();
+        ServiceForm service = new ServiceForm();
+        service.setName("Cut");
+        service.setPrice("30");
+        service.setDurationMinutes(90);
+        assertTrue(owners.addService(ownerId, service, errors(service, "serviceForm")));
+        saveHours("09:00", "17:00");
+        Salon salon = store.findByOwnerId(ownerId);
+        String serviceId = salon.getServices().get(0).getId();
+        String date = LocalDate.now(ZoneId.of("America/Vancouver"))
+                .with(TemporalAdjusters.next(DayOfWeek.MONDAY)).toString();
+        Account first = accounts.save(new Account("First", UUID.randomUUID() + "@example.com",
+                "unused-test-hash", RoleType.CUSTOMER));
+        Account second = accounts.save(new Account("Second", UUID.randomUUID() + "@example.com",
+                "unused-test-hash", RoleType.CUSTOMER));
+        Appointment original = reschedule
+                ? bookings.bookAppointment(serviceId, salon.getSlug(), date, "14:00", second.getEmail())
+                : null;
+        var firstSaved = new CountDownLatch(1);
+        var allowCommit = new CountDownLatch(1);
+        var competingStarted = new CountDownLatch(1);
+        var workers = Executors.newFixedThreadPool(2);
+        try {
+            var firstResult = workers.submit(() -> new TransactionTemplate(transactions).execute(status -> {
+                Appointment booking = bookings.bookAppointment(serviceId, salon.getSlug(), date,
+                        "10:00", first.getEmail());
+                firstSaved.countDown();
+                try {
+                    assertTrue(allowCommit.await(10, SECONDS));
+                } catch (InterruptedException ex) {
+                    Thread.currentThread().interrupt();
+                    throw new AssertionError(ex);
+                }
+                return booking;
+            }));
+            assertTrue(firstSaved.await(5, SECONDS));
+            var competingResult = workers.submit(() -> {
+                competingStarted.countDown();
+                if (reschedule) {
+                    return bookings.updateAppointment(original.getId(), date, "10:30", second.getEmail());
+                }
+                return bookings.bookAppointment(serviceId, salon.getSlug(), date, "10:30", second.getEmail());
+            });
+            assertTrue(competingStarted.await(5, SECONDS));
+            assertThrows(TimeoutException.class, () -> competingResult.get(1, SECONDS));
+            allowCommit.countDown();
+            assertNotNull(firstResult.get(5, SECONDS));
+            var failure = assertThrows(ExecutionException.class, () -> competingResult.get(5, SECONDS));
+            assertInstanceOf(IllegalArgumentException.class, failure.getCause());
+            assertTrue(failure.getCause().getMessage().contains("appointment time is no longer available"));
+            bookings.bookAppointment(serviceId, salon.getSlug(), date, "11:30", second.getEmail());
+            var bookedStarts = appointments.findBySalonIdAndAppointmentDate(salon.getId(), LocalDate.parse(date))
+                    .stream().map(Appointment::getAppointmentTime).sorted().toList();
+            assertEquals(reschedule ? List.of("10:00", "11:30", "14:00") : List.of("10:00", "11:30"), bookedStarts);
+        } finally {
+            allowCommit.countDown();
+            workers.shutdownNow();
+            assertTrue(workers.awaitTermination(10, SECONDS));
+        }
     }
 
     @Test

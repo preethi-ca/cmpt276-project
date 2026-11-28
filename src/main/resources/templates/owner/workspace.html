@@ -178,12 +178,13 @@
           <li th:each="photoId, row : ${photoIds}">
             <img th:src="@{/salons/{slug}/photos/{id}(slug=${salon.slug},id=${photoId})}"
                  th:alt="|${salon.name}, photo ${row.count}|" loading="lazy">
-            <form th:action="@{/owner/profile/photos/{id}/remove(id=${photoId})}" method="post">
+            <form th:action="@{/owner/profile/photos/{id}/remove(id=${photoId})}" method="post" data-submit-guard>
               <button type="submit" th:attr="aria-label=|Remove photo ${row.count}|">Remove</button>
             </form>
           </li>
         </ul>
-        <form th:if="${photoIds.size() < 5}" th:action="@{/owner/profile/photos}" method="post" enctype="multipart/form-data">
+        <form th:if="${photoIds.size() < 5}" th:action="@{/owner/profile/photos}" method="post"
+              enctype="multipart/form-data" data-submit-guard>
           <div class="field">
             <div class="photo-picker">
               <label class="button" for="photos">Choose photos

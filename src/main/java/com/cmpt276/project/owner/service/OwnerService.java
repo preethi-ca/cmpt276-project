@@ -20,6 +20,7 @@ import jakarta.persistence.PersistenceContext;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.validation.Errors;
 import org.springframework.web.multipart.MultipartFile;
@@ -162,6 +163,12 @@ public class OwnerService {
         }
         return salon;
     }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Salon lockSalonForBooking(Salon salon) {
+        return requireSalon(store.lockForBooking(salon.getId()));
+    }
+
     public synchronized boolean saveProfile(String ownerId, SalonForm form, boolean create, Errors errors) {
         return store.withSalonForUpdate(ownerId, salon -> saveProfile(salon, ownerId, form, create, errors));
     }
