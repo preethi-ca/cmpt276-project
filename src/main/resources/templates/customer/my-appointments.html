@@ -13,13 +13,43 @@
     </head>
 
     <body>
-        <main class="container py-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1>My Appointments</h1>
+    <div class="customer-page-layout">
 
-            <a th:href="@{/customer/dashboard}" class="btn btn-outline-secondary">
-                Back to Home
+    <!-- Left sidebar navigation -->
+    <aside class="customer-sidebar">
+        <a th:href="@{/customer/dashboard}" class="sidebar-brand">
+            BookEasy
+        </a>
+
+        <nav class="sidebar-nav">
+
+            <a th:href="@{/customer/dashboard}" class="sidebar-link">
+                <span>Dashboard</span>
             </a>
+
+            <a th:href="@{/customer/appointments}" class="sidebar-link active" aria-current="page">
+                <span>My Appointments</span>
+            </a>
+
+            <a th:href="@{/account-settings}" class="sidebar-link">
+                <span>Account Settings</span>
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="sidebar-link sidebar-logout">
+                    Sign Out
+                </button>
+            </form>
+        </div>
+    </aside>
+
+        <main class="customer-main">
+        <div class="customer-welcome-card">
+            <h1>My Appointments</h1>
+            <p>View and manage your upcoming and past appointments</p>
         </div>
 
         <div th:if="${calendarMessage}" class="alert alert-info" role="status" th:text="${calendarMessage}"></div>
@@ -32,7 +62,7 @@
         </div>
 
         <!--Appointments tabs-->
-        <div class="d-flex gap-2 mb-4" role="tablist" aria-label="Appointment categories">
+        <div class="appointment-tabs d-flex gap-2 mb-4" role="tablist" aria-label="Appointment categories">
             <button type="button"
                 id="upcoming-tab"
                 class="btn btn-primary"
@@ -151,5 +181,6 @@
             </section>
 
         </main>
+    </div>    
     </body>
 </html>
