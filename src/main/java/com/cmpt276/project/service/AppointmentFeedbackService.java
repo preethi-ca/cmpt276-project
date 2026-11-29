@@ -23,8 +23,8 @@ public class AppointmentFeedbackService {
 
     boolean isOver(Appointment appointment, LocalDateTime now) {
         LocalTime time = LocalTime.parse(appointment.getAppointmentTime());
-        // appointments are always one hour
-        LocalDateTime end = appointment.getAppointmentDate().atTime(time).plusHours(1);
+        // length is stored on the appointment, and older rows count as one hour
+        LocalDateTime end = appointment.getAppointmentDate().atTime(time).plusMinutes(appointment.getDurationMinutes());
         return end.isBefore(now);
     }
 
