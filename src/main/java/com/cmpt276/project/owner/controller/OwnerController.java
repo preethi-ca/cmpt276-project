@@ -7,6 +7,8 @@ import com.cmpt276.project.owner.service.OwnerService;
 
 import java.math.BigDecimal;
 import com.cmpt276.project.repository.AppointmentRepository;
+import com.cmpt276.project.model.AppointmentFeedback;
+import com.cmpt276.project.service.AppointmentFeedbackService;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -39,6 +41,7 @@ public class OwnerController {
     private final Environment environment;
     private final SalonAnalyticsService analyticsService;
     private final AppointmentRepository appointments;
+    private final AppointmentFeedbackService feedbackService;
 
     private static final String[] DAYS = {
             "Monday", "Tuesday", "Wednesday", "Thursday",
@@ -50,13 +53,15 @@ public class OwnerController {
             CurrentOwner currentOwner,
             Environment environment,
             SalonAnalyticsService salonAnalyticsService,
-            AppointmentRepository appointments) {
+            AppointmentRepository appointments,
+            AppointmentFeedbackService feedbackService) {
 
         this.service = service;
         this.currentOwner = currentOwner;
         this.environment = environment;
         this.analyticsService = salonAnalyticsService;
         this.appointments = appointments;
+        this.feedbackService = feedbackService;
     }
 
     @InitBinder("salonForm")
@@ -247,6 +252,18 @@ public class OwnerController {
         service.deleteService(currentOwner.getOwnerId(), id);
         redirect.addFlashAttribute("success", "Service deleted.");
         return "redirect:/owner/services";
+    }
+
+    @GetMapping("/feedback")
+    public String feedback(Model model) {
+        Salon salon = (Salon) model.getAttribute("salon");
+        if (salon == null) {
+            return "redirect:/owner/setup";
+        }
+        List<AppointmentFeedback> feedback = feedbackService.findForSalon(salon.getId());
+        model.addAttribute("feedback", feedback);
+        model.addAttribute("averageRating", feedbackService.averageRating(feedback));
+        return page(model, "feedback", "Customer Feedback");
     }
 
     @GetMapping("/hours")

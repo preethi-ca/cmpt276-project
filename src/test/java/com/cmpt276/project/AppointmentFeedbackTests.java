@@ -99,6 +99,40 @@ class AppointmentFeedbackTests {
         assertFalse(page.contains("/customer/appointments/feedback?id=" + future.getId() + "\""));
     }
 
+    @Test
+    void ownerSeesOnlyTheirSalonFeedback() throws Exception {
+        Account owner = accountRepository.save(new Account(
+                "Jo Owner", "feedback-owner@example.invalid", "fake-password-hash", RoleType.SALONOWNER));
+        Account kim = accountRepository.save(new Account(
+                "Kim Diaz", "kim@example.invalid", "fake-password-hash", RoleType.CUSTOMER));
+
+        Salon salon = new Salon();
+        salon.setId("owner-feedback-salon");
+        salon.setOwnerId(String.valueOf(owner.getId()));
+        salon.setSlug("owner-feedback-salon");
+        salon.setName("Kim's Salon");
+        salon.setAddress("456 Oak Street");
+        salonStore.save(salon);
+
+        Appointment ownSalonVisit = appointmentRepository.save(new Appointment(
+                "Colour", "colour-service", "owner-feedback-salon", LocalDate.now().minusDays(3), "11:00", kim));
+        Appointment otherSalonVisit = appointmentRepository.save(new Appointment(
+                "Shave", "shave-service", "other-feedback-salon", LocalDate.now().minusDays(3), "12:00", kim));
+        AppointmentFeedback own = feedbackRepository.save(new AppointmentFeedback(ownSalonVisit, 4, "Nice colour"));
+        AppointmentFeedback other = feedbackRepository.save(new AppointmentFeedback(otherSalonVisit, 2, "Too rushed"));
+
+        String page = mockMvc.perform(get("/owner/feedback")
+                .with(user("feedback-owner@example.invalid").roles("SALONOWNER")))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertTrue(page.contains("Nice colour"), page);
+        assertTrue(page.contains("Average rating 4.0 out of 5 from 1 response"), page);
+        assertTrue(page.contains("Kim Diaz"));
+        assertFalse(page.contains("Too rushed"));
+
+        // sendsFeedbackOnlyOnce counts every saved feedback row
+        feedbackRepository.deleteAll(List.of(own, other));
+    }
+
     private void saveSalon() {
         Salon salon = new Salon();
         salon.setId("feedback-salon");

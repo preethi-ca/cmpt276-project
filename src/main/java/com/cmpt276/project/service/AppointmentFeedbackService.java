@@ -6,6 +6,7 @@ import com.cmpt276.project.repository.AppointmentFeedbackRepository;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
+import java.util.List;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -29,6 +30,21 @@ public class AppointmentFeedbackService {
 
     public boolean hasFeedback(int appointmentId) {
         return feedbackRepository.existsByAppointmentId(appointmentId);
+    }
+
+    public List<AppointmentFeedback> findForSalon(String salonId) {
+        return feedbackRepository.findBySalonIdOrderByCreatedAtDesc(salonId);
+    }
+
+    public double averageRating(List<AppointmentFeedback> feedback) {
+        if (feedback.isEmpty()) {
+            return 0;
+        }
+        int total = 0;
+        for (AppointmentFeedback item : feedback) {
+            total += item.getRating();
+        }
+        return (double) total / feedback.size();
     }
 
     public AppointmentFeedback saveFeedback(Appointment appointment, int rating, String comment) {
