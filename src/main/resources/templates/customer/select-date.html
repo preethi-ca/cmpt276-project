@@ -16,7 +16,12 @@
         
         <div class="mb-4">
             <h1>Book Your Appointment</h1>
-            <p class="text-muted mb-0">Selected Service:<strong th:text="${serviceName}"></strong></p>
+            <p class="text-muted mb-1">
+                Selected Service: <strong th:text="${serviceName}"></strong>
+            </p>
+            <p class="text-muted mb-0">
+                Duration: <strong th:text="|${durationMinutes} minutes|"></strong>
+            </p>
         </div>
 
         <div th:if="${error}" class="alert alert-danger" th:text="${error}"></div>

@@ -55,6 +55,7 @@ public class BookingController {
         SalonService selectedService = findService(selectedSalon, service);
         model.addAttribute("service", service);
         model.addAttribute("serviceName", selectedService.getName());
+        model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
         model.addAttribute("salon", salon);
         model.addAttribute("minDate", ZonedDateTime.now(SALON_TIME_ZONE).toLocalDate().toString());
         model.addAttribute("openingHours", selectedSalon.getOpeningHours());
@@ -75,6 +76,7 @@ public class BookingController {
             model.addAttribute("service", service);
             model.addAttribute("salon", salon);
             model.addAttribute("serviceName", selectedService.getName());
+            model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
             model.addAttribute("openingHours", selectedSalon.getOpeningHours());
             model.addAttribute("minDate", ZonedDateTime.now(SALON_TIME_ZONE).toLocalDate().toString());
             String[] days = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
@@ -94,6 +96,7 @@ public class BookingController {
             model.addAttribute("service", service);
             model.addAttribute("salon", salon);
             model.addAttribute("serviceName", selectedService.getName());
+            model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
             model.addAttribute("openingHours", selectedSalon.getOpeningHours());
             model.addAttribute("minDate", ZonedDateTime.now(SALON_TIME_ZONE).toLocalDate().toString());
             String[] days = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
@@ -104,7 +107,7 @@ public class BookingController {
         model.addAttribute("salon", salon);
         model.addAttribute("appointmentDate", appointmentDate);
         model.addAttribute("serviceName", selectedService.getName());
-    
+        model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
         model.addAttribute("bookedService", selectedService);
         List<String> availableTimes = bookingService.getAvailableTimes(selectedSalon, date, selectedService.getDurationMinutes(), null);
         model.addAttribute("availableTimes", availableTimes);
@@ -123,6 +126,7 @@ public class BookingController {
             model.addAttribute("service", service);
             model.addAttribute("salon", salon);
             model.addAttribute("serviceName", selectedService.getName());
+            model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
             model.addAttribute("openingHours", selectedSalon.getOpeningHours());
             model.addAttribute("minDate", ZonedDateTime.now(SALON_TIME_ZONE).toLocalDate().toString());
 
@@ -171,6 +175,7 @@ public class BookingController {
                 model.addAttribute("service", service);
                 model.addAttribute("salon", salon);
                 model.addAttribute("serviceName", selectedService.getName());
+                model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
                 model.addAttribute("openingHours", selectedSalon.getOpeningHours());
                 model.addAttribute("minDate", ZonedDateTime.now(SALON_TIME_ZONE).toLocalDate().toString());
                 String[] days = {"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"};
@@ -182,6 +187,7 @@ public class BookingController {
             model.addAttribute("service", service);
             model.addAttribute("salon", salon);
             model.addAttribute("serviceName", selectedService.getName());
+            model.addAttribute("durationMinutes", selectedService.getDurationMinutes());
             model.addAttribute("appointmentDate", appointmentDate);
             model.addAttribute("availableTimes", availableTimes);
             model.addAttribute("bookedService", selectedService);
@@ -191,6 +197,7 @@ public class BookingController {
         model.addAttribute("serviceName", appointment.getServiceName());
         model.addAttribute("appointmentDate", appointment.getAppointmentDate());
         model.addAttribute("appointmentTime", appointment.getAppointmentTime());
+        model.addAttribute("durationMinutes", appointment.getDurationMinutes());
         model.addAttribute("salonName", "Salon details are unavailable");
 
 

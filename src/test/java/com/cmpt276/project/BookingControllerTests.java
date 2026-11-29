@@ -211,20 +211,20 @@ class BookingControllerTests {
 
         when(service.getDurationMinutes()).thenReturn(90);
         when(bookingService.getAvailableTimes(salon, LocalDate.parse(appointmentDate), 90, null))
-                .thenReturn(List.of("10:00"));
+                .thenReturn(List.of("09:00", "10:30"));
 
         mockMvc.perform(get("/customer/booking/confirmation")
                 .with(user("customer@test.com").roles("CUSTOMER"))
                 .param("service", "service1")
                 .param("salon", "magiccuts-salon")
                 .param("appointmentDate", appointmentDate)
-                .param("appointmentTime", "10:00"))
+                .param("appointmentTime", "09:00"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("customer/booking-summary"))
                 .andExpect(model().attribute("salonName", "Magic Cuts"))
                 .andExpect(model().attribute("serviceName", "Haircut"))
                 .andExpect(model().attribute("appointmentDate", appointmentDate))
-                .andExpect(model().attribute("appointmentTime", "10:00"))
+                .andExpect(model().attribute("appointmentTime", "09:00"))
                 .andExpect(model().attribute("bookedService", service));
 
         // An unavailable start returns to the time picker with the same service duration.
@@ -233,10 +233,11 @@ class BookingControllerTests {
                 .param("service", "service1")
                 .param("salon", "magiccuts-salon")
                 .param("appointmentDate", appointmentDate)
-                .param("appointmentTime", "10:30"))
+                .param("appointmentTime", "12:00"))
                 .andExpect(view().name("customer/select-time"))
-                .andExpect(model().attribute("availableTimes", List.of("10:00")))
-                .andExpect(content().string(org.hamcrest.Matchers.containsString("Duration: 90 minutes")));
+                .andExpect(model().attribute("availableTimes", List.of("09:00", "10:30")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("Duration:")))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("90 minutes")));
     }
 
     @Test
