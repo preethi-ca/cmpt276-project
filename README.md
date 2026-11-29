@@ -72,7 +72,10 @@ git clone https://github.com/preethi-ca/cmpt276-project.git
 cd cmpt276-project
 ```
 
-To start the application use:./mvnw spring-boot:run
+To start the application use:
+```sh
+./mvnw spring-boot:run
+```
 Open the application in your browser:  
 ```sh
 http://localhost:8080
