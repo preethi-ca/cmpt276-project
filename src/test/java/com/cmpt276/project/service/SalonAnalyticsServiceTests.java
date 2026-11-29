@@ -269,6 +269,76 @@ public class SalonAnalyticsServiceTests {
         }
 
         @Test
+        void shouldGroupRenamedServicesById() {
+                LocalDate startDate = LocalDate.of(2026, 11, 1);
+                LocalDate endDate = LocalDate.of(2026, 11, 30);
+
+                Appointment haircut1 = new Appointment(
+                                "Haircut", "service1", "salon1",
+                                LocalDate.of(2026, 11, 5),
+                                "10:00", null, BigDecimal.ZERO);
+
+                Appointment haircut2 = new Appointment(
+                                "Premium Haircut", "service1", "salon1",
+                                LocalDate.of(2026, 11, 10),
+                                "11:00", null, BigDecimal.ZERO);
+
+                Appointment color = new Appointment(
+                                "Color", "service2", "salon1",
+                                LocalDate.of(2026, 11, 15),
+                                "12:00", null, BigDecimal.ZERO);
+
+                when(appointmentRepository.findBySalonIdAndAppointmentDateBetween(
+                                "salon1", startDate, endDate))
+                                .thenReturn(List.of(haircut1, haircut2, color));
+
+                assertEquals("Premium Haircut",
+                                analyticsService.getMostPopularService(
+                                                "salon1", startDate, endDate));
+        }
+
+        @Test
+        void shouldGroupRenamedServicesInPopularServiceInsight() {
+                LocalDate startDate = LocalDate.of(2026, 11, 1);
+                LocalDate endDate = LocalDate.of(2026, 11, 30);
+
+                Appointment haircut1 = new Appointment(
+                                "Haircut", "service1", "salon1",
+                                LocalDate.of(2026, 11, 5),
+                                "10:00", null, BigDecimal.ZERO);
+
+                Appointment haircut2 = new Appointment(
+                                "Haircut", "service1", "salon1",
+                                LocalDate.of(2026, 11, 6),
+                                "11:00", null, BigDecimal.ZERO);
+
+                Appointment haircut3 = new Appointment(
+                                "Premium Haircut", "service1", "salon1",
+                                LocalDate.of(2026, 11, 10),
+                                "10:00", null, BigDecimal.ZERO);
+
+                Appointment color = new Appointment(
+                                "Color", "service2", "salon1",
+                                LocalDate.of(2026, 11, 15),
+                                "12:00", null, BigDecimal.ZERO);
+
+                Appointment manicure = new Appointment(
+                                "Manicure", "service3", "salon1",
+                                LocalDate.of(2026, 11, 20),
+                                "13:00", null, BigDecimal.ZERO);
+
+                when(appointmentRepository.findBySalonIdAndAppointmentDateBetween(
+                                "salon1", startDate, endDate))
+                                .thenReturn(List.of(
+                                                haircut1, haircut2, haircut3, color, manicure));
+
+                assertEquals(
+                                "Premium Haircut makes up 60% of appointments. Consider highlighting this service in promotions.",
+                                analyticsService.getPopularServiceInsight(
+                                                "salon1", startDate, endDate));
+        }
+
+        @Test
         void shouldReturnBusiestTimeForDateRange() {
                 LocalDate startDate = LocalDate.of(2026, 11, 1);
                 LocalDate endDate = LocalDate.of(2026, 11, 30);
@@ -862,6 +932,26 @@ public class SalonAnalyticsServiceTests {
 
                 assertEquals(
                                 "Bookings decreased by 50% compared to the previous period. Consider running a promotion.",
+                                analyticsService.getBookingTrendInsight(
+                                                "salon1", startDate, endDate));
+        }
+
+        @Test
+        void shouldReturnBookingDeclineInsightWhenBookingsDropToZero() {
+                LocalDate startDate = LocalDate.of(2026, 11, 8);
+                LocalDate endDate = LocalDate.of(2026, 11, 14);
+
+                when(appointmentRepository.countBySalonIdAndAppointmentDateBetween(
+                                "salon1", startDate, endDate))
+                                .thenReturn(0L);
+
+                when(appointmentRepository.countBySalonIdAndAppointmentDateBetween(
+                                "salon1", LocalDate.of(2026, 11, 1),
+                                LocalDate.of(2026, 11, 7)))
+                                .thenReturn(10L);
+
+                assertEquals(
+                                "Bookings decreased by 100% compared to the previous period. Consider running a promotion.",
                                 analyticsService.getBookingTrendInsight(
                                                 "salon1", startDate, endDate));
         }

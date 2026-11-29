@@ -133,7 +133,7 @@ public class OwnerController {
             range = 30;
         }
 
-        LocalDate endDate = LocalDate.now();
+        LocalDate endDate = LocalDate.now(ZoneId.of("America/Vancouver"));
         LocalDate startDate = endDate.minusDays(range - 1);
 
         int totalAppointments = analyticsService.getTotalAppointments(
@@ -256,7 +256,8 @@ public class OwnerController {
                 .findBySalonIdAndAppointmentDateGreaterThanEqualOrderByAppointmentDateAscAppointmentTimeAscIdAsc(
                         salon.getId(), today, PageRequest.of(currentPage - 1, 10));
         model.addAttribute("appointments", schedule);
-        model.addAttribute("returningAppointmentIds", analyticsService.getReturningAppointmentIds(salon.getId(), schedule, now));
+        model.addAttribute("returningAppointmentIds",
+                analyticsService.getReturningAppointmentIds(salon.getId(), schedule, now));
         model.addAttribute("currentPage", currentPage);
         model.addAttribute("totalPages", totalPages);
         model.addAttribute("appointmentDate", today.toString());
@@ -510,9 +511,18 @@ public class OwnerController {
         private String price = "";
         private String description = "";
         private int durationMinutes = 60;
-        public int getDurationMinutes() { return durationMinutes; }
-        public void setDurationMinutes(int durationMinutes) { this.durationMinutes = durationMinutes; }
-        public List<Integer> getDurationOptions() { return SalonService.DURATION_OPTIONS; }
+
+        public int getDurationMinutes() {
+            return durationMinutes;
+        }
+
+        public void setDurationMinutes(int durationMinutes) {
+            this.durationMinutes = durationMinutes;
+        }
+
+        public List<Integer> getDurationOptions() {
+            return SalonService.DURATION_OPTIONS;
+        }
 
         public String getDescription() {
             return description;

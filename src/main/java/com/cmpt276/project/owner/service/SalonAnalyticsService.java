@@ -76,11 +76,11 @@ public class SalonAnalyticsService {
         Map<String, Integer> serviceCounts = new HashMap<>();
 
         for (Appointment appointment : appointments) {
-            String serviceName = appointment.getServiceName();
+            String serviceKey = getServiceGroupingKey(appointment);
 
             serviceCounts.put(
-                    serviceName,
-                    serviceCounts.getOrDefault(serviceName, 0) + 1);
+                    serviceKey,
+                    serviceCounts.getOrDefault(serviceKey, 0) + 1);
         }
 
         String mostPopularService = "No appointments";
@@ -89,7 +89,7 @@ public class SalonAnalyticsService {
         for (Map.Entry<String, Integer> entry : serviceCounts.entrySet()) {
             if (entry.getValue() > highestCount) {
                 highestCount = entry.getValue();
-                mostPopularService = entry.getKey();
+                mostPopularService = getServiceDisplayName(appointments, entry.getKey());
             }
         }
         return mostPopularService;
@@ -109,11 +109,11 @@ public class SalonAnalyticsService {
         Map<String, Integer> serviceCounts = new HashMap<>();
 
         for (Appointment appointment : appointments) {
-            String serviceName = appointment.getServiceName();
+            String serviceKey = getServiceGroupingKey(appointment);
 
             serviceCounts.put(
-                    serviceName,
-                    serviceCounts.getOrDefault(serviceName, 0) + 1);
+                    serviceKey,
+                    serviceCounts.getOrDefault(serviceKey, 0) + 1);
         }
 
         String mostPopularService = "No appointments";
@@ -122,7 +122,7 @@ public class SalonAnalyticsService {
         for (Map.Entry<String, Integer> entry : serviceCounts.entrySet()) {
             if (entry.getValue() > highestCount) {
                 highestCount = entry.getValue();
-                mostPopularService = entry.getKey();
+                mostPopularService = getServiceDisplayName(appointments, entry.getKey());
             }
         }
 
@@ -510,11 +510,11 @@ public class SalonAnalyticsService {
         Map<String, Integer> serviceCounts = new HashMap<>();
 
         for (Appointment appointment : appointments) {
-            String serviceName = appointment.getServiceName();
+            String serviceKey = getServiceGroupingKey(appointment);
 
             serviceCounts.put(
-                    serviceName,
-                    serviceCounts.getOrDefault(serviceName, 0) + 1);
+                    serviceKey,
+                    serviceCounts.getOrDefault(serviceKey, 0) + 1);
         }
 
         String topService = null;
@@ -522,7 +522,7 @@ public class SalonAnalyticsService {
 
         for (Map.Entry<String, Integer> entry : serviceCounts.entrySet()) {
             if (entry.getValue() > highestCount) {
-                topService = entry.getKey();
+                topService = getServiceDisplayName(appointments, entry.getKey());
                 highestCount = entry.getValue();
             }
         }
@@ -559,7 +559,7 @@ public class SalonAnalyticsService {
         int previousBookings = getTotalAppointments(
                 salonId, previousStartDate, previousEndDate);
 
-        if (currentBookings < 5 || previousBookings < 5) {
+        if (previousBookings < 5) {
             return "Not enough booking history to compare periods.";
         }
 
@@ -579,6 +579,36 @@ public class SalonAnalyticsService {
         }
 
         return "Booking levels have remained relatively stable.";
+    }
+
+    private String getServiceGroupingKey(Appointment appointment) {
+        String serviceId = appointment.getServiceId();
+
+        if (serviceId != null && !serviceId.isBlank()) {
+            return "id:" + serviceId;
+        }
+
+        return "name:" + appointment.getServiceName();
+    }
+
+    private String getServiceDisplayName(
+            List<Appointment> appointments, String groupingKey) {
+
+        Appointment latest = null;
+
+        for (Appointment appointment : appointments) {
+            if (groupingKey.equals(getServiceGroupingKey(appointment))) {
+                if (latest == null ||
+                        (appointment.getAppointmentDate() != null &&
+                                (latest.getAppointmentDate() == null ||
+                                        appointment.getAppointmentDate()
+                                                .isAfter(latest.getAppointmentDate())))) {
+                    latest = appointment;
+                }
+            }
+        }
+
+        return latest != null ? latest.getServiceName() : "Unknown service";
     }
 
     private String getWeekLabel(

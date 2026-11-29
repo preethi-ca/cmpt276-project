@@ -261,7 +261,10 @@
               <h3 id="smart-insights-title">Smart Salon Insights</h3>
 
               <div th:if="${totalAppointments < 5}" class="empty-state">
-                <p>Not enough booking data to generate insights yet.</p>
+                <p>
+                  Not enough booking data to analyze booking patterns and
+                  popular services yet.
+                </p>
               </div>
 
               <div th:if="${totalAppointments >= 5}">
@@ -274,10 +277,11 @@
                   <span class="analytics-label">Service Opportunity</span>
                   <p th:text="${popularServiceInsight}"></p>
                 </div>
-                <div class="analytics-card">
-                  <span class="analytics-label">Booking Performance</span>
-                  <p th:text="${bookingTrendInsight}"></p>
-                </div>
+              </div>
+
+              <div class="analytics-card">
+                <span class="analytics-label">Booking Performance</span>
+                <p th:text="${bookingTrendInsight}"></p>
               </div>
             </section>
           </section>
