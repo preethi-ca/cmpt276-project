@@ -425,18 +425,18 @@ class Cmpt276ProjectApplicationTests {
         LocalDate monday = LocalDate.now(ZoneId.of("America/Vancouver"))
                 .with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         Appointment booked = bookings.bookAppointment(serviceId, salon.getSlug(), monday.toString(),
-                "10:00", customer.getEmail());
+                "09:00", customer.getEmail());
         service.setDurationMinutes(30);
         assertTrue(owners.updateService(ownerId, serviceId, service, errors(service, "serviceForm")));
         saveHours("09:30", "13:30");
         Salon updated = store.findByOwnerId(ownerId);
         int duration = updated.getServices().get(0).getDurationMinutes();
         assertEquals(30, duration);
-        assertEquals(List.of("09:30", "12:00", "12:30", "13:00"),
+        assertEquals(List.of("11:00", "11:30", "12:00", "12:30", "13:00"),
                 bookings.getAvailableTimes(updated, monday, duration, null));
         assertEquals(120, appointments.findById(booked.getId()).orElseThrow().getDurationMinutes());
         assertThrows(IllegalArgumentException.class, () ->
-                bookings.updateAppointment(booked.getId(), monday.toString(), "12:00", customer.getEmail()));
+                bookings.updateAppointment(booked.getId(), monday.toString(), "10:30", customer.getEmail()));
 
         HoursForm closed = new HoursForm();
         assertTrue(owners.setOpeningHours(ownerId, closed, errors(closed, "hoursForm")));
@@ -449,14 +449,26 @@ class Cmpt276ProjectApplicationTests {
     void rejectsOverlappingBookingOrRescheduleWhileAnotherBookingCommits(
             boolean reschedule, @Autowired PlatformTransactionManager transactions) throws Exception {
         createOwnerAndSalon();
-        ServiceForm service = new ServiceForm();
-        service.setName("Cut");
-        service.setPrice("30");
-        service.setDurationMinutes(90);
-        assertTrue(owners.addService(ownerId, service, errors(service, "serviceForm")));
+
+        //The first service lasts 120 minutes
+        ServiceForm firstService = new ServiceForm();
+        firstService.setName("Long Cut");
+        firstService.setPrice("40");
+        firstService.setDurationMinutes(120);
+        assertTrue(owners.addService(ownerId, firstService, errors(firstService, "serviceForm")));
+
+        //The second service lasts 90 minutes
+        ServiceForm secondService = new ServiceForm();
+        secondService.setName("Short Cut");
+        secondService.setPrice("30");
+        secondService.setDurationMinutes(90);
+        assertTrue(owners.addService(ownerId, secondService, errors(secondService, "serviceForm")));
+
         saveHours("09:00", "17:00");
+
         Salon salon = store.findByOwnerId(ownerId);
-        String serviceId = salon.getServices().get(0).getId();
+        String firstServiceId = salon.getServices().get(0).getId();
+        String secondServiceId = salon.getServices().get(1).getId();
         String date = LocalDate.now(ZoneId.of("America/Vancouver"))
                 .with(TemporalAdjusters.next(DayOfWeek.MONDAY)).toString();
         Account first = accounts.save(new Account("First", UUID.randomUUID() + "@example.com",
@@ -464,7 +476,7 @@ class Cmpt276ProjectApplicationTests {
         Account second = accounts.save(new Account("Second", UUID.randomUUID() + "@example.com",
                 "unused-test-hash", RoleType.CUSTOMER));
         Appointment original = reschedule
-                ? bookings.bookAppointment(serviceId, salon.getSlug(), date, "14:00", second.getEmail())
+                ? bookings.bookAppointment(secondServiceId, salon.getSlug(), date, "13:30", second.getEmail())
                 : null;
         var firstSaved = new CountDownLatch(1);
         var allowCommit = new CountDownLatch(1);
@@ -472,8 +484,8 @@ class Cmpt276ProjectApplicationTests {
         var workers = Executors.newFixedThreadPool(2);
         try {
             var firstResult = workers.submit(() -> new TransactionTemplate(transactions).execute(status -> {
-                Appointment booking = bookings.bookAppointment(serviceId, salon.getSlug(), date,
-                        "10:00", first.getEmail());
+                Appointment booking = bookings.bookAppointment(firstServiceId, salon.getSlug(), date,
+                        "09:00", first.getEmail());
                 firstSaved.countDown();
                 try {
                     assertTrue(allowCommit.await(10, SECONDS));
@@ -489,7 +501,7 @@ class Cmpt276ProjectApplicationTests {
                 if (reschedule) {
                     return bookings.updateAppointment(original.getId(), date, "10:30", second.getEmail());
                 }
-                return bookings.bookAppointment(serviceId, salon.getSlug(), date, "10:30", second.getEmail());
+                return bookings.bookAppointment(secondServiceId, salon.getSlug(), date, "10:30", second.getEmail());
             });
             assertTrue(competingStarted.await(5, SECONDS));
             assertThrows(TimeoutException.class, () -> competingResult.get(1, SECONDS));
@@ -498,10 +510,10 @@ class Cmpt276ProjectApplicationTests {
             var failure = assertThrows(ExecutionException.class, () -> competingResult.get(5, SECONDS));
             assertInstanceOf(IllegalArgumentException.class, failure.getCause());
             assertTrue(failure.getCause().getMessage().contains("appointment time is no longer available"));
-            bookings.bookAppointment(serviceId, salon.getSlug(), date, "11:30", second.getEmail());
+            bookings.bookAppointment(secondServiceId, salon.getSlug(), date, "12:00", second.getEmail());
             var bookedStarts = appointments.findBySalonIdAndAppointmentDate(salon.getId(), LocalDate.parse(date))
                     .stream().map(Appointment::getAppointmentTime).sorted().toList();
-            assertEquals(reschedule ? List.of("10:00", "11:30", "14:00") : List.of("10:00", "11:30"), bookedStarts);
+            assertEquals(reschedule ? List.of("09:00", "12:00", "13:30") : List.of("09:00", "12:00"), bookedStarts);
         } finally {
             allowCommit.countDown();
             workers.shutdownNow();
@@ -517,7 +529,7 @@ class Cmpt276ProjectApplicationTests {
         LocalDate futureMonday = LocalDate.now(ZoneId.of("America/Vancouver"))
                 .with(TemporalAdjusters.next(DayOfWeek.MONDAY));
         assertTimeoutPreemptively(Duration.ofSeconds(2), () ->
-                assertEquals(List.of("22:00", "22:30"), bookings.getAvailableTimes(salon, futureMonday, 60, null)));
+                assertEquals(List.of("22:00"), bookings.getAvailableTimes(salon, futureMonday, 60, null)));
     }
 
     private Salon memorySalon(String slug, String name) {

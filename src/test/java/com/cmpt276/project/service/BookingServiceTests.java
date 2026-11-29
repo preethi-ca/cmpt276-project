@@ -139,7 +139,7 @@ class BookingServiceTests {
         List<String> availableTimes = bookingService.getAvailableTimes(salon, today, 90, null);
 
         //Only times at or after 11:00 AM should be available
-        assertEquals(List.of("11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "14:00", "14:30", "15:00", "15:30"), availableTimes);
+        assertEquals(List.of("12:00", "13:30", "15:00"), availableTimes);
     }
 
     //Test that a customer can book a future time on the same day

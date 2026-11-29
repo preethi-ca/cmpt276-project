@@ -148,7 +148,7 @@ public class BookingService {
         ZonedDateTime now = ZonedDateTime.now(clock);
         int closingMinute = closingTime.getHour() * 60 + closingTime.getMinute();
         for (int minute = openingTime.getHour() * 60 + openingTime.getMinute(); minute
-                + durationMinutes <= closingMinute; minute += 30) {
+                + durationMinutes <= closingMinute;  minute += durationMinutes) {
             LocalTime currentTime = LocalTime.of(minute / 60, minute % 60);
             LocalDateTime selectedDateTime = LocalDateTime.of(date, currentTime);
             if (selectedDateTime.isBefore(now.toLocalDateTime())) {
