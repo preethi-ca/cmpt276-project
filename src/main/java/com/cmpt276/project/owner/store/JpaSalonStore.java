@@ -9,11 +9,16 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.ObjectMapper;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.context.annotation.Profile;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Repository;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Function;
 
 @Repository
 @Profile("postgres")
@@ -21,18 +26,14 @@ public class JpaSalonStore implements SalonStore {
 
     private final SalonJpaRepository repository;
     private final ObjectMapper objectMapper;
+    @PersistenceContext
+    private EntityManager entityManager;
 
     public JpaSalonStore(
             SalonJpaRepository repository,
             ObjectMapper objectMapper) {
         this.repository = repository;
         this.objectMapper = objectMapper;
-    }
-
-    @Override
-    public List<Salon> findAll() {
-        // Reuse the single-salon mapping for persisted public details and services.
-        return repository.findAll().stream().map(this::toSalon).toList();
     }
 
     @Override
@@ -54,6 +55,25 @@ public class JpaSalonStore implements SalonStore {
         return repository.findBySlug(slug)
                 .map(this::toSalon)
                 .orElse(null);
+    }
+
+    @Override
+    @Transactional
+    public <T> T withSalonForUpdate(String ownerId, Function<Salon, T> edit) {
+        return edit.apply(lockAndRead(repository.findByOwnerId(ownerId).orElse(null)));
+    }
+
+    @Override
+    public Salon lockForBooking(String id) {
+        return lockAndRead(entityManager.find(SalonEntity.class, id));
+    }
+
+    private Salon lockAndRead(SalonEntity entity) {
+        if (entity == null) {
+            return null;
+        }
+        entityManager.refresh(entity, LockModeType.PESSIMISTIC_WRITE);
+        return toSalon(entity);
     }
 
     @Override
