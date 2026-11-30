@@ -14,7 +14,12 @@ import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
 
+import java.io.Serial;
 import java.util.List;
+import java.util.Collection;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.security.oauth2.core.oidc.OidcIdToken;
+import org.springframework.security.oauth2.core.oidc.OidcUserInfo;
 import java.util.Locale;
 import java.util.UUID;
 
@@ -81,18 +86,34 @@ public class GoogleLoginService extends OidcUserService {
                     new OAuth2Error("email_changed"));
         }
 
-        final String accountEmail = account.getEmail();
-
-        return new DefaultOidcUser(
+        return new BookEasyOidcUser(
                 List.of(new SimpleGrantedAuthority(
                         "ROLE_" + account.getRoleType().name())),
                 googleUser.getIdToken(),
                 googleUser.getUserInfo(),
-                "email") {
-            @Override
-            public String getName() {
-                return accountEmail;
-            }
-        };
+                account.getEmail());
+    }
+
+    private static final class BookEasyOidcUser extends DefaultOidcUser {
+
+        @Serial
+        private static final long serialVersionUID = 1L;
+
+        private final String accountEmail;
+
+        private BookEasyOidcUser(
+                Collection<? extends GrantedAuthority> authorities,
+                OidcIdToken idToken,
+                OidcUserInfo userInfo,
+                String accountEmail) {
+
+            super(authorities, idToken, userInfo, "email");
+            this.accountEmail = accountEmail;
+        }
+
+        @Override
+        public String getName() {
+            return accountEmail;
+        }
     }
 }
