@@ -7,6 +7,8 @@
 
         <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" />
         <link rel="stylesheet" th:href="@{/css/style.css}" />
+
+        <script th:src="@{/js/feedback-form.js}" defer></script>
     </head>
 
     <body>
@@ -45,7 +47,7 @@
 
                 <p th:if="${!feedbackSent and !isOver}" class="mb-4">You can leave feedback after your appointment is over.</p>
 
-                <form th:if="${!feedbackSent and isOver}" th:action="@{/customer/appointments/feedback}" method="post">
+                <form id="feedbackForm" th:if="${!feedbackSent and isOver}" th:action="@{/customer/appointments/feedback}" method="post">
                     <input type="hidden" name="id" th:value="${appointment.id}"/>
 
                     <div class="mb-3">
