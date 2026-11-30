@@ -176,6 +176,15 @@
                             <a th:href="@{/customer/appointments/rebook(id=${appointment.id})}" class="btn btn-primary">
                                 Rebook
                             </a>
+
+                            <a th:if="${finishedIds.contains(appointment.id) and !feedbackSentIds.contains(appointment.id)}"
+                                th:href="@{/customer/appointments/feedback(id=${appointment.id})}" class="btn btn-outline-success">
+                                Leave feedback
+                            </a>
+
+                            <span th:if="${feedbackSentIds.contains(appointment.id)}" class="small text-muted align-self-center">
+                                Feedback sent
+                            </span>
                         </div>
 
                     </div>

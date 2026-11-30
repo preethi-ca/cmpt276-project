@@ -22,6 +22,11 @@
             >Appointments</a
           >
           <a
+            th:href="@{/owner/feedback}"
+            th:attr="aria-current=${section == 'feedback' ? 'page' : null}"
+            >Customer Feedback</a
+          >
+          <a
             th:href="@{/owner/services}"
             th:attr="aria-current=${section == 'services' or section == 'add-service' or section == 'edit-service' ? 'page' : null}"
             >Services</a
@@ -868,6 +873,20 @@
                 Unselected days stay closed. Overnight hours are not supported.
               </p>
             </form>
+          </section>
+
+          <section th:if="${section == 'feedback'}" aria-label="Customer feedback">
+            <div th:if="${feedback.isEmpty()}" class="empty-state">
+              <p>No feedback yet. Customers can leave feedback after their appointment is over.</p>
+            </div>
+            <p th:unless="${feedback.isEmpty()}" class="section-description"
+               th:text="'Average rating ' + ${#numbers.formatDecimal(averageRating, 1, 1, 'POINT')} + ' out of 5 from ' + ${feedback.size()} + (${feedback.size() == 1} ? ' response' : ' responses')"></p>
+            <article th:each="item : ${feedback}" class="panel">
+              <h2 th:text="${item.customer.name}"></h2>
+              <p class="muted" th:text="${item.serviceName} + ' on ' + ${item.appointmentDate} + ' at ' + ${item.appointmentTime}"></p>
+              <p th:text="'Rating: ' + ${item.rating} + ' out of 5'"></p>
+              <p th:text="${item.comment != null ? item.comment : 'No comment'}"></p>
+            </article>
           </section>
         </main>
       </div>

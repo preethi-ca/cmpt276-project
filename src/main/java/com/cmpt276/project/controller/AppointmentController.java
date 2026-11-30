@@ -1,9 +1,11 @@
 package com.cmpt276.project.controller;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -28,6 +30,7 @@ import com.cmpt276.project.owner.service.OwnerService;
 import com.cmpt276.project.repository.AccountRepository;
 import com.cmpt276.project.repository.AppointmentRepository;
 import com.cmpt276.project.service.AppointmentChangeNotifier;
+import com.cmpt276.project.service.AppointmentFeedbackService;
 import com.cmpt276.project.service.BookingService;
 import com.cmpt276.project.service.GoogleCalendarSync;
 import java.time.LocalDate;
@@ -41,13 +44,15 @@ public class AppointmentController {
     private final BookingService bookingService;
     private final GoogleCalendarSync calendarSync;
     private final AppointmentChangeNotifier notifier;
-    public AppointmentController(AppointmentRepository appointmentRepository,AccountRepository accountRepository, OwnerService ownerService, BookingService bookingService, GoogleCalendarSync calendarSync, AppointmentChangeNotifier notifier){
+    private final AppointmentFeedbackService feedbackService;
+    public AppointmentController(AppointmentRepository appointmentRepository,AccountRepository accountRepository, OwnerService ownerService, BookingService bookingService, GoogleCalendarSync calendarSync, AppointmentChangeNotifier notifier, AppointmentFeedbackService feedbackService){
         this.appointmentRepository = appointmentRepository;
         this.accountRepository = accountRepository;
         this.ownerService = ownerService;
         this.bookingService = bookingService;
         this.calendarSync = calendarSync;
         this.notifier = notifier;
+        this.feedbackService = feedbackService;
     }
 
     //show all appointments the customer has
@@ -90,13 +95,23 @@ public class AppointmentController {
         pastAppointments.sort(appointmentDateTimeComparator.reversed());
         
         Map<Integer, String> salonNames = new HashMap<>();
+        Set<Integer> finishedIds = new HashSet<>();
+        Set<Integer> feedbackSentIds = new HashSet<>();
         for (Appointment appointment : appointments){ 
             Salon salon = ownerService.findPublicSalon(appointment.getSalonId()); 
             salonNames.put(appointment.getId(), salon.getName());
+            if (feedbackService.isOver(appointment)) {
+                finishedIds.add(appointment.getId());
+            }
+            if (feedbackService.hasFeedback(appointment.getId())) {
+                feedbackSentIds.add(appointment.getId());
+            }
         }
         model.addAttribute("salonNames", salonNames);
         model.addAttribute("upcomingAppointments", upcomingAppointments);
         model.addAttribute("pastAppointments", pastAppointments);
+        model.addAttribute("finishedIds", finishedIds);
+        model.addAttribute("feedbackSentIds", feedbackSentIds);
         return "customer/my-appointments";
     }
 
@@ -286,6 +301,10 @@ public class AppointmentController {
             if (appointmentOpt.isPresent()) {
                 previousDate = appointmentOpt.get().getAppointmentDate();
                 previousTime = appointmentOpt.get().getAppointmentTime();
+                if (feedbackService.isOver(appointmentOpt.get())) {
+                    redirectAttributes.addFlashAttribute("errorMessage", "This appointment is already over, so it can't be moved.");
+                    return "redirect:/customer/appointments/edit?id=" + id;
+                }
             }
         }
         Appointment appointment;
