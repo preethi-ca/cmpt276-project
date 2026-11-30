@@ -47,6 +47,11 @@
                         <div class="col-sm-8" th:text="${appointmentTime}"></div>
                     </div>
 
+                    <div class="row mb-3" th:if="${bookedService != null}">
+                        <div class="col-sm-4 fw-bold">Duration</div>
+                        <div class="col-sm-8" th:text="|${bookedService.durationMinutes} minutes|"></div>
+                    </div>
+
                     <div class="row mb-4" th:if="${bookedService != null}">
                         <div class="col-sm-4 fw-bold">Price</div>
                         <div class="col-sm-8">

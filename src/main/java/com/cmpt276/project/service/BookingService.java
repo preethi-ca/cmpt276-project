@@ -22,6 +22,8 @@ import java.time.Clock;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.TreeSet;
+import java.util.Objects;
 import com.cmpt276.project.owner.model.OpeningDay;
 
 @Service
@@ -116,9 +118,17 @@ public class BookingService {
         if (selectedDateTime.isBefore(now.toLocalDateTime())) {
             throw new IllegalArgumentException("Sorry, this appointment time has already passed.");
         }
+        //Check whether the original service details have changed
+        Salon salon = ownerService.lockSalonForBooking(
+            ownerService.findPublicSalon(appointment.getSalonId()));
+        if (hasServiceChanged(appointment, salon)) {
+            throw new IllegalArgumentException(
+                    "This appointment can no longer be edited because the service details have changed. "
+                    + "You can keep your original appointment or cancel it."
+            );
+        }
 
-        Salon salon = ownerService.lockSalonForBooking(ownerService.findPublicSalon(appointment.getSalonId()));
-        List<String> availableTimes = getAvailableTimes(salon, date, appointment.getDurationMinutes(), appointment.getId());
+        List<String> availableTimes = getAvailableTimes(salon, date, appointment.getDurationMinutes(), appointment.getId(), appointment.getAppointmentTime());
         if (!availableTimes.contains(appointmentTime)) {
             throw new IllegalArgumentException("Sorry, this appointment time is no longer available.");
         }
@@ -128,6 +138,17 @@ public class BookingService {
     }
 
     public List<String> getAvailableTimes(Salon salon, LocalDate date, int durationMinutes, Integer excludedAppointmentId) {
+       return getAvailableTimes(salon, date, durationMinutes, excludedAppointmentId, null);
+    }
+
+    //Allows the original appointment time to remain available when editing.
+    public List<String> getAvailableTimes(Salon salon, LocalDate date, int durationMinutes,
+            Integer excludedAppointmentId, String preferredTime) {
+        
+        if (durationMinutes <= 0) {
+            throw new IllegalArgumentException("Service duration must be greater than zero");
+        }
+
         int selectedDay = date.getDayOfWeek().getValue();
         OpeningDay selectedHours = null;
         for (OpeningDay day : salon.getOpeningHours()) {
@@ -141,14 +162,75 @@ public class BookingService {
         }
         LocalTime openingTime = LocalTime.parse(selectedHours.getStartTime());
         LocalTime closingTime = LocalTime.parse(selectedHours.getEndTime());
-        List<Appointment> existingAppointments = appointmentRepository.findBySalonIdAndAppointmentDate(salon.getId(),
-                date);
+      
         List<String> availableTimes = new ArrayList<>();
         DateTimeFormatter formatter = DateTimeFormatter.ofPattern("HH:mm");
         ZonedDateTime now = ZonedDateTime.now(clock);
+
+
+        int openingMinute = openingTime.getHour() * 60 + openingTime.getMinute();
         int closingMinute = closingTime.getHour() * 60 + closingTime.getMinute();
-        for (int minute = openingTime.getHour() * 60 + openingTime.getMinute(); minute
-                + durationMinutes <= closingMinute; minute += 30) {
+
+        List<Appointment> existingAppointments = new ArrayList<>(
+                appointmentRepository.findBySalonIdAndAppointmentDate(salon.getId(), date)
+        );
+        //Sort appointments by their starting times
+        existingAppointments.sort((first, second) ->
+                LocalTime.parse(first.getAppointmentTime())
+                        .compareTo(LocalTime.parse(second.getAppointmentTime())));
+        TreeSet<Integer> possibleTimes = new TreeSet<>();
+    
+        int blockStart = openingMinute;
+
+        for (Appointment appointment : existingAppointments) {
+
+            //Do not count the appointment currently being edited
+            if (excludedAppointmentId != null
+                    && appointment.getId() == excludedAppointmentId) {
+                continue;
+            }
+
+            LocalTime bookedTime = LocalTime.parse(appointment.getAppointmentTime());
+            int bookedStart = bookedTime.getHour() * 60 + bookedTime.getMinute();
+            int bookedEnd = bookedStart + appointment.getDurationMinutes();
+
+            if (bookedEnd <= openingMinute || bookedStart >= closingMinute) {
+                continue;
+            }
+
+            //Generate slots inside the available block before this appointment
+            if (bookedStart > blockStart) {
+                for (int minute = blockStart;
+                        minute + durationMinutes <= bookedStart;
+                        minute += durationMinutes) {
+                    possibleTimes.add(minute);
+                }
+            }
+
+            //Start the next available block after this appointment ends
+            blockStart = Math.max(blockStart, bookedEnd);
+        }
+
+        //generate slots in the final available block before closing.
+        for (int minute = blockStart;
+                minute + durationMinutes <= closingMinute;
+                minute += durationMinutes) {
+            possibleTimes.add(minute);
+        }
+        
+        //Keep the customer's original appointment time as an option when editing.
+        if (preferredTime != null) {
+            LocalTime originalTime = LocalTime.parse(preferredTime);
+            int originalMinute = originalTime.getHour() * 60 + originalTime.getMinute();
+            possibleTimes.add(originalMinute);
+        }
+
+        //Check every possible time before displaying it.
+        for (int minute : possibleTimes) {
+            //Make sure the entire service fits within the salon's opening hours
+            if (minute < openingMinute || minute + durationMinutes > closingMinute) {
+                continue;
+            }
             LocalTime currentTime = LocalTime.of(minute / 60, minute % 60);
             LocalDateTime selectedDateTime = LocalDateTime.of(date, currentTime);
             if (selectedDateTime.isBefore(now.toLocalDateTime())) {
@@ -162,8 +244,9 @@ public class BookingService {
                     continue;
                 }
                 LocalTime bookedTime = LocalTime.parse(appointment.getAppointmentTime());
-                int bookedMinute = bookedTime.getHour() * 60 + bookedTime.getMinute();
-                if (minute < bookedMinute + appointment.getDurationMinutes() && bookedMinute < minute + durationMinutes) {
+                int bookedStart = bookedTime.getHour() * 60 + bookedTime.getMinute();
+                int bookedEnd = bookedStart + appointment.getDurationMinutes();
+                if (minute < bookedEnd && bookedStart < minute + durationMinutes) {
                     alreadyBooked = true;
                     break;
                 }
@@ -193,5 +276,40 @@ public class BookingService {
         Appointment appointment = appointmentOpt.get();
         appointmentRepository.delete(appointment);
         return appointment;
+    }
+
+    //Check whether the salon owner changed or removed the original service.
+    public boolean hasServiceChanged(Appointment appointment, Salon salon) {
+
+        if (salon == null || salon.getServices() == null) {
+            return true;
+        }
+        SalonService currentService = null;
+
+        //find the current version of the service that the customer booked
+        for (SalonService service : salon.getServices()) {
+            if (Objects.equals(service.getId(), appointment.getServiceId())) {
+                currentService = service;
+                break;
+            }
+        }
+
+        //The service was deleted or can no longer be found
+        if (currentService == null) {
+            return true;
+        }
+
+        //check whether the name, price, or duration has changed.
+        boolean nameChanged = !Objects.equals(appointment.getServiceName(), currentService.getName());
+
+        boolean priceChanged = appointment.getBookedPrice() == null
+            ? currentService.getPrice() != null
+            : currentService.getPrice() == null
+                || appointment.getBookedPrice().compareTo(currentService.getPrice()) != 0;
+
+        boolean durationChanged = appointment.getDurationMinutes()
+            != currentService.getDurationMinutes();
+
+        return nameChanged || priceChanged || durationChanged;
     }
 }

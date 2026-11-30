@@ -105,6 +105,11 @@
                     <strong>Time:</strong>
                     <span th:text="${appointment.appointmentTime}"></span>
                 </p>
+
+                <p class="mb-2">
+                    <strong>Duration:</strong>
+                    <span th:text="|${appointment.durationMinutes} minutes|"></span>
+                </p>
     
                 <p class="mb-4">
                     <strong>Price:</strong>
