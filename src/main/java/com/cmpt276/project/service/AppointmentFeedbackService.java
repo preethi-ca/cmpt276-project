@@ -4,7 +4,6 @@ import com.cmpt276.project.model.Appointment;
 import com.cmpt276.project.model.AppointmentFeedback;
 import com.cmpt276.project.repository.AppointmentFeedbackRepository;
 import java.time.LocalDateTime;
-import java.time.LocalTime;
 import java.time.ZoneId;
 import java.util.List;
 import org.springframework.stereotype.Service;
@@ -22,10 +21,7 @@ public class AppointmentFeedbackService {
     }
 
     boolean isOver(Appointment appointment, LocalDateTime now) {
-        LocalTime time = LocalTime.parse(appointment.getAppointmentTime());
-        // length is stored on the appointment, and older rows count as one hour
-        LocalDateTime end = appointment.getAppointmentDate().atTime(time).plusMinutes(appointment.getDurationMinutes());
-        return end.isBefore(now);
+        return appointment.getEndDateTime().isBefore(now);
     }
 
     public boolean hasFeedback(int appointmentId) {

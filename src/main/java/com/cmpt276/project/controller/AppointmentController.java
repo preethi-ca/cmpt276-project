@@ -301,6 +301,10 @@ public class AppointmentController {
             if (appointmentOpt.isPresent()) {
                 previousDate = appointmentOpt.get().getAppointmentDate();
                 previousTime = appointmentOpt.get().getAppointmentTime();
+                if (feedbackService.isOver(appointmentOpt.get())) {
+                    redirectAttributes.addFlashAttribute("errorMessage", "This appointment is already over, so it can't be moved.");
+                    return "redirect:/customer/appointments/edit?id=" + id;
+                }
             }
         }
         Appointment appointment;

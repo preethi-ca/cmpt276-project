@@ -100,6 +100,28 @@ class AppointmentFeedbackTests {
     }
 
     @Test
+    void cannotMoveAFinishedAppointment() throws Exception {
+        Account jamie = accountRepository.save(new Account(
+                "Jamie Chen", "jamie@example.invalid", "fake-password-hash", RoleType.CUSTOMER));
+        LocalDate visitDate = LocalDate.now().minusDays(2);
+        Appointment appointment = appointmentRepository.save(new Appointment(
+                "Haircut", "feedback-service", "feedback-salon", visitDate, "10:00", jamie));
+
+        MvcResult result = mockMvc.perform(post("/customer/appointments/edit")
+                .param("id", String.valueOf(appointment.getId()))
+                .param("appointmentDate", LocalDate.now().plusDays(3).toString())
+                .param("appointmentTime", "10:00")
+                .with(user("jamie@example.invalid").roles("CUSTOMER")).with(csrf()))
+                .andExpect(status().is3xxRedirection()).andReturn();
+
+        assertEquals("This appointment is already over, so it can't be moved.",
+                result.getFlashMap().get("errorMessage"));
+        Appointment saved = appointmentRepository.findById(appointment.getId()).get();
+        assertEquals(visitDate, saved.getAppointmentDate());
+        assertEquals("10:00", saved.getAppointmentTime());
+    }
+
+    @Test
     void ownerSeesOnlyTheirSalonFeedback() throws Exception {
         Account owner = accountRepository.save(new Account(
                 "Jo Owner", "feedback-owner@example.invalid", "fake-password-hash", RoleType.SALONOWNER));

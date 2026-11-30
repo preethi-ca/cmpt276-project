@@ -162,6 +162,9 @@ class AppointmentControllerTests {
         when(appointment.getAppointmentTime())
                 .thenReturn("10:00");
 
+        when(appointment.getEndDateTime())
+                .thenReturn(LocalDate.now().plusDays(2).atTime(11, 0));
+
         when(ownerService.findPublicSalon("10"))
                 .thenReturn(salon);
 
@@ -255,6 +258,11 @@ class AppointmentControllerTests {
 
         when(pastOlder.getAppointmentDate()).thenReturn(today.minusDays(3));
         when(pastOlder.getAppointmentTime()).thenReturn("10:00");
+
+        when(upcomingSooner.getEndDateTime()).thenReturn(today.plusDays(1).atTime(15, 30));
+        when(upcomingLater.getEndDateTime()).thenReturn(today.plusDays(3).atTime(11, 0));
+        when(pastRecent.getEndDateTime()).thenReturn(today.minusDays(1).atTime(15, 30));
+        when(pastOlder.getEndDateTime()).thenReturn(today.minusDays(3).atTime(11, 0));
 
         //sse the same salon for all appointments
         for (Appointment appointment : List.of(
