@@ -9,75 +9,189 @@
         <link rel="stylesheet" th:href="@{/css/style.css}" />
 
         <script th:src="@{/js/cancel-confirmation.js}" defer></script>
+        <script th:src="@{/js/appointment-tabs.js}" defer></script>
     </head>
 
     <body>
-        <main class="container py-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
-            <h1>My Appointments</h1>
+    <div class="customer-page-layout">
 
-            <a th:href="@{/customer/dashboard}" class="btn btn-outline-secondary">
-                Back to Home
+    <!-- Left sidebar navigation -->
+    <aside class="customer-sidebar">
+        <a th:href="@{/customer/dashboard}" class="sidebar-brand">
+            BookEasy
+        </a>
+
+        <nav class="sidebar-nav">
+
+            <a th:href="@{/customer/dashboard}" class="sidebar-link">
+                <span>Dashboard</span>
             </a>
+
+            <a th:href="@{/customer/appointments}" class="sidebar-link active" aria-current="page">
+                <span>My Appointments</span>
+            </a>
+
+            <a th:href="@{/account-settings}" class="sidebar-link">
+                <span>Account Settings</span>
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="sidebar-link sidebar-logout">
+                    Sign Out
+                </button>
+            </form>
+        </div>
+    </aside>
+
+        <main class="customer-main">
+        <div class="customer-welcome-card">
+            <h1>My Appointments</h1>
+            <p>View and manage your upcoming and past appointments</p>
         </div>
 
         <div th:if="${calendarMessage}" class="alert alert-info" role="status" th:text="${calendarMessage}"></div>
         <div th:if="${emailMessage}" class="alert alert-info" role="status" th:text="${emailMessage}"></div>
         <div th:if="${smsMessage}" class="alert alert-info" role="status" th:text="${smsMessage}"></div>
 
-        <div th:if="${#lists.isEmpty(appointments)}" class="alert alert-secondary">
-            You currently have no appointments.
+        <!--display rebooking errors-->
+        <div th:if="${errorMessage}"
+            class="alert alert-danger"
+            role="alert"
+            th:text="${errorMessage}">
         </div>
 
-        <!--appointment overview card-->
-        <div th:each="appointment : ${appointments}" class="card shadow-sm mb-4">
-            <div class="card-body">
-            <p class="card-title h4 mb-2 fw-bold text-decoration-underline" 
-                th:text="${salonNames[appointment.id]}">
-            </p>
+        <!--Appointments tabs-->
+        <div class="appointment-tabs d-flex gap-2 mb-4" role="tablist" aria-label="Appointment categories">
+            <button type="button"
+                id="upcoming-tab"
+                class="btn btn-primary"
+                role="tab"
+                aria-selected="true"
+                aria-controls="upcoming-panel">
+                Upcoming
+            </button>
 
-            <p class="mb-2">
-                <strong>Service:</strong>
-                <span th:text="${appointment.serviceName}"></span>
-            </p>
-
-            <p class="mb-2">
-                <strong>Date:</strong>
-                <span th:text="${appointment.appointmentDate}"></span>
-            </p>
-
-            <p class="mb-3">
-                <strong>Time:</strong>
-                <span th:text="${appointment.appointmentTime}"></span>
-            </p>
-
-            <!--navigation buttons-->
-            <div class="d-flex gap-2">
-                <a th:href="@{/customer/appointments/details(id=${appointment.id})}" class="btn btn-success">
-                    View Details
-                </a>
-
-                <a th:if="${finishedIds.contains(appointment.id) and !feedbackSentIds.contains(appointment.id)}"
-                    th:href="@{/customer/appointments/feedback(id=${appointment.id})}" class="btn btn-outline-success">
-                    Leave feedback
-                </a>
-
-                <span th:if="${feedbackSentIds.contains(appointment.id)}" class="small text-muted align-self-center">
-                    Feedback sent
-                </span>
-
-                <form th:action="@{/customer/appointments/cancel}"
-                    method="post">
-
-                    <input type="hidden" name="id" th:value="${appointment.id}" />
-
-                    <button type="submit" class="btn btn-outline-danger">
-                        Cancel Appointment
-                    </button>
-                </form>
-            </div>
-            </div>
+            <button type="button"
+                id="past-tab"
+                class="btn btn-outline-primary"
+                role="tab"
+                aria-selected="false"
+                aria-controls="past-panel">
+                Past
+            </button>
         </div>
+
+
+        <!-- Upcoming appointments section -->
+        <section id="upcoming-panel"
+            role="tabpanel"
+            aria-labelledby="upcoming-tab">
+
+            <div th:if="${#lists.isEmpty(upcomingAppointments)}" 
+                class="alert alert-secondary">
+                You currently have no upcoming appointments
+            </div>
+
+            <!--appointment overview card-->
+            <div th:each="appointment : ${upcomingAppointments}" class="card shadow-sm mb-4">
+                <div class="card-body">
+                    <p class="card-title h4 mb-2 fw-bold text-decoration-underline" 
+                        th:text="${salonNames[appointment.id]}">
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>Service:</strong>
+                        <span th:text="${appointment.serviceName}"></span>
+                    </p>
+
+                    <p class="mb-2">
+                        <strong>Date:</strong>
+                        <span th:text="${appointment.appointmentDate}"></span>
+                    </p>
+
+                    <p class="mb-3">
+                        <strong>Time:</strong>
+                        <span th:text="${appointment.appointmentTime}"></span>
+                    </p>
+
+                    <!--navigation buttons-->
+                    <div class="d-flex gap-2">
+                        <a th:href="@{/customer/appointments/details(id=${appointment.id})}" class="btn btn-success">
+                            View Details
+                        </a>
+
+                        <form th:action="@{/customer/appointments/cancel}"
+                            method="post">
+
+                            <input type="hidden" name="id" th:value="${appointment.id}" />
+
+                            <button type="submit" class="btn btn-outline-danger">
+                                Cancel Appointment
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </section>
+    
+        <!--Past appointments section -->
+            <section id="past-panel"
+                role="tabpanel"
+                aria-labelledby="past-tab"
+                hidden>
+
+                <div th:if="${#lists.isEmpty(pastAppointments)}"
+                    class="alert alert-secondary">
+                    You currently have no past appointments
+                </div>
+
+                <div th:each="appointment : ${pastAppointments}" class="card shadow-sm mb-4">
+                    <div class="card-body">
+                        <p class="card-title h4 mb-2 fw-bold text-decoration-underline"
+                            th:text="${salonNames[appointment.id]}">
+                        </p>
+
+                        <p class="mb-2">
+                            <strong>Service:</strong>
+                            <span th:text="${appointment.serviceName}"></span>
+                        </p>
+
+                        <p class="mb-2">
+                            <strong>Date:</strong>
+                            <span th:text="${appointment.appointmentDate}"></span>
+                        </p>
+
+                        <p class="mb-3">
+                            <strong>Time:</strong>
+                            <span th:text="${appointment.appointmentTime}"></span>
+                        </p>
+
+                        <div class="d-flex gap-2">
+                            <a th:href="@{/customer/appointments/details(id=${appointment.id})}" class="btn btn-success">
+                                View Details
+                            </a>
+                            <a th:href="@{/customer/appointments/rebook(id=${appointment.id})}" class="btn btn-primary">
+                                Rebook
+                            </a>
+
+                            <a th:if="${finishedIds.contains(appointment.id) and !feedbackSentIds.contains(appointment.id)}"
+                                th:href="@{/customer/appointments/feedback(id=${appointment.id})}" class="btn btn-outline-success">
+                                Leave feedback
+                            </a>
+
+                            <span th:if="${feedbackSentIds.contains(appointment.id)}" class="small text-muted align-self-center">
+                                Feedback sent
+                            </span>
+                        </div>
+
+                    </div>
+                </div>
+            </section>
+
         </main>
+    </div>    
     </body>
 </html>
