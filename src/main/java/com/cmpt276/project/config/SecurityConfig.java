@@ -11,6 +11,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import com.cmpt276.project.service.GoogleLoginService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.web.DefaultOAuth2AuthorizationRequestResolver;
+import org.springframework.security.oauth2.client.web.OAuth2AuthorizationRequestRedirectFilter;
 
 @Configuration
 public class SecurityConfig {
@@ -85,8 +87,23 @@ public class SecurityConfig {
 
         // Google account login
         // Only enabled when OAuth credentials are configured
-        if (clientRegistrations.getIfAvailable() != null) {
+        ClientRegistrationRepository registrations =
+                clientRegistrations.getIfAvailable();
+
+        if (registrations != null) {
+            DefaultOAuth2AuthorizationRequestResolver resolver =
+                    new DefaultOAuth2AuthorizationRequestResolver(
+                            registrations,
+                            OAuth2AuthorizationRequestRedirectFilter
+                                    .DEFAULT_AUTHORIZATION_REQUEST_BASE_URI);
+
+            resolver.setAuthorizationRequestCustomizer(builder ->
+                    builder.additionalParameters(parameters ->
+                            parameters.put("prompt", "select_account")));
+
             http.oauth2Login(oauth -> oauth
+                    .authorizationEndpoint(endpoint -> endpoint
+                            .authorizationRequestResolver(resolver))
                     .loginPage("/login")
                     .defaultSuccessUrl("/dashboard", false)
                     .failureUrl("/login?googleError")
