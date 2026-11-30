@@ -34,7 +34,7 @@ class ChangePasswordServiceTests {
                                 passwordEncoder.encode("OldPassword123"),
                                 RoleType.CUSTOMER);
 
-                when(accountRepository.findByEmail("customer@test.com"))
+                when(accountRepository.lockForVisit("customer@test.com"))
                                 .thenReturn(Optional.of(account));
         }
 
@@ -80,7 +80,7 @@ class ChangePasswordServiceTests {
 
         @Test
         void shouldRejectUnknownAccount() {
-                when(accountRepository.findByEmail("unknown@test.com"))
+                when(accountRepository.lockForVisit("unknown@test.com"))
                                 .thenReturn(Optional.empty());
 
                 assertThrows(IllegalArgumentException.class, () -> accountService.changePassword(
@@ -93,7 +93,7 @@ class ChangePasswordServiceTests {
                                 " CUSTOMER@TEST.COM ", "OldPassword123", "NewPassword123");
 
                 assertTrue(result);
-                verify(accountRepository).findByEmail("customer@test.com");
+                verify(accountRepository).lockForVisit("customer@test.com");
         }
 
         @Test

@@ -40,6 +40,10 @@
             You have successfully logged out.
           </p>
 
+          <p th:if="${param.passwordReset}" class="success-message" role="status">
+            Your password has been reset successfully. Please sign in.
+          </p>
+
           <!-- Login Form -->
           <form
             th:action="@{/login}"
@@ -79,6 +83,12 @@
                 Show password
               </button>
             </div>
+
+            <p>
+              <a th:href="@{/forgot-password}" class="back-link">
+                Forgot password?
+              </a>
+            </p>
 
             <button type="submit" class="primary-button">Sign In</button>
           </form>

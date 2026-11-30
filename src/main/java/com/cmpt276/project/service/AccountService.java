@@ -113,10 +113,11 @@ public class AccountService {
         return true;
     }
 
+    @Transactional
     public boolean changePassword(String email, String currentPassword, String newPassword) {
         String normalizedEmail = normalizeEmail(email);
 
-        Account account = accountRepository.findByEmail(normalizedEmail)
+        Account account = accountRepository.lockForVisit(normalizedEmail)
                 .orElseThrow(() -> new IllegalArgumentException("Account not found"));
 
         if (account.getGoogleSubject() != null) {
@@ -142,8 +143,9 @@ public class AccountService {
         return true;
     }
 
+    @Transactional
     public void updateAccountSettings(String email, String name, String phoneNumber, String notificationPreference) {
-        Account account = accountRepository.findByEmail(normalizeEmail(email))
+        Account account = accountRepository.lockForVisit(normalizeEmail(email))
                 .orElseThrow(() -> new IllegalArgumentException("Account not found"));
 
         // validate name

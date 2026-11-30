@@ -30,6 +30,7 @@ public class SecurityConfig {
                         .requestMatchers(
                                 "/", "/about", "/privacy", "/terms",
                                 "/register", "/login",
+                                "/forgot-password", "/reset-password",
                                 "/css/**", "/js/**", "/images/**",
                                 "/error", "/owner-assets/**",
                                 "/api/salons/**", "/demo/salons/**",
