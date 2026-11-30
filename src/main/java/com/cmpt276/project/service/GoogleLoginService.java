@@ -13,7 +13,6 @@ import org.springframework.security.oauth2.core.OAuth2Error;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.stereotype.Service;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.util.List;
 import java.util.Locale;
@@ -75,23 +74,11 @@ public class GoogleLoginService extends OidcUserService {
             account = accountRepository.saveAndFlush(account);
         }
 
-        // Update the email for an existing Google account
-        // only if the new email is not already in use.
+        // Reject changed Google emails to prevent stale-session
+        // identity issues while controllers identify users by email.
         if (!account.getEmail().equals(email)) {
-
-            if (accountRepository.findByEmail(email).isPresent()) {
-                throw new OAuth2AuthenticationException(
-                        new OAuth2Error("account_link_required"));
-            }
-
-            account.setEmail(email);
-
-            try {
-                account = accountRepository.saveAndFlush(account);
-            } catch (DataIntegrityViolationException exception) {
-                throw new OAuth2AuthenticationException(
-                        new OAuth2Error("account_link_required"));
-            }
+            throw new OAuth2AuthenticationException(
+                    new OAuth2Error("email_changed"));
         }
 
         final String accountEmail = account.getEmail();

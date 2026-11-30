@@ -10,7 +10,38 @@
     </head>
 
     <body>
-        <main class="container py-5">
+        <div class="customer-page-layout">
+
+            <!-- Left sideba -->
+            <aside class="customer-sidebar">
+                <a th:href="@{/customer/dashboard}" class="sidebar-brand">
+                    BookEasy
+                </a>
+
+                <nav class="sidebar-nav">
+                    <a th:href="@{/customer/dashboard}" class="sidebar-link">
+                        Dashboard
+                    </a>
+
+                    <a th:href="@{/customer/appointments}" class="sidebar-link active">
+                        My Appointments
+                    </a>
+
+                    <a th:href="@{/account-settings}" class="sidebar-link">
+                        Account Settings
+                    </a>
+                </nav>
+
+                <div class="sidebar-bottom">
+                    <form th:action="@{/logout}" method="post">
+                        <button type="submit" class="sidebar-link sidebar-logout">
+                            Sign Out
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+        <main class="customer-main">
             <!-- Display a confirmation after the appointment is successfully updated -->
             <div th:if="${message}" class="alert alert-success" role="alert"
                 th:text="${message}">
@@ -18,8 +49,17 @@
             <div th:if="${calendarMessage}" class="alert alert-info" role="status"
                 th:text="${calendarMessage}">
             </div>
+            <div th:if="${emailMessage}" class="alert alert-info" role="status"
+                th:text="${emailMessage}">
+            </div>
+            <div th:if="${smsMessage}" class="alert alert-info" role="status"
+                th:text="${smsMessage}">
+            </div>
           
-        <h1>Appointment Details</h1>
+         <div class="customer-welcome-card">
+            <h1>Appointment Details</h1>
+            <p>View your booking information and appointment details</p>
+          </div>
 
         <!--Customer Information-->
         <div class="card shadow-sm mb-4">
@@ -84,5 +124,6 @@
                 </div>
             </div>
         </main>
+        </div>
     </body>
 </html>

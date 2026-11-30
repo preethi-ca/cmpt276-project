@@ -5,18 +5,56 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Account Settings - BookEasy</title>
 
-    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" />
-    <link rel="stylesheet" th:href="@{/css/account-settings.css}" />
-  </head>
+    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}">
+    <link rel="stylesheet" th:href="@{/css/style.css}">
+    <link rel="stylesheet" th:href="@{/css/account-settings.css}">
+</head>
 
-  <body>
-    <main class="container py-5" style="max-width: 800px">
-      <div class="mb-4">
-        <h1>Account Settings</h1>
-        <p class="text-muted">
-          Manage your personal information and account security.
-        </p>
-      </div>
+<body>
+<div class="customer-page-layout">
+
+    <!--Left sidebar -->
+    <aside class="customer-sidebar">
+        <a th:href="@{/customer/dashboard}" class="sidebar-brand">
+            BookEasy
+        </a>
+
+        <nav class="sidebar-nav">
+
+            <a th:href="@{/customer/dashboard}" class="sidebar-link">
+                <span>Dashboard</span>
+            </a>
+
+            <a th:href="@{/customer/appointments}" class="sidebar-link">
+                <span>My Appointments</span>
+            </a>
+
+            <a th:href="@{/account-settings}"
+               class="sidebar-link active"
+               aria-current="page">
+                <span>Account Settings</span>
+            </a>
+
+        </nav>
+
+        <div class="sidebar-bottom">
+            <form th:action="@{/logout}" method="post">
+                <button type="submit" class="sidebar-link sidebar-logout">
+                    Sign Out
+                </button>
+            </form>
+        </div>
+    </aside>
+
+<main class="customer-main">
+
+<div class="settings-container">
+<div class="customer-welcome-card">
+    <h1>Account Settings</h1>
+    <p class="account-settings-subtitle">
+        Manage your personal information and account security
+    </p>
+</div>
 
       <div
         th:if="${message}"
@@ -220,13 +258,11 @@
             Save Changes
           </button>
         </div>
-      </div>
+    </div>
+</div>
+</main>
+</div>
 
-      <a th:href="@{/dashboard}" class="btn btn-outline-secondary mt-4">
-        ← Back to Dashboard
-      </a>
-    </main>
-
-    <script th:src="@{/js/account-settings.js}" defer></script>
-  </body>
+<script th:src="@{/js/account-settings.js}" defer></script>
+</body>
 </html>

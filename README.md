@@ -72,7 +72,10 @@ git clone https://github.com/preethi-ca/cmpt276-project.git
 cd cmpt276-project
 ```
 
-To start the application use:./mvnw spring-boot:run
+To start the application use:
+```sh
+./mvnw spring-boot:run
+```
 Open the application in your browser:  
 ```sh
 http://localhost:8080
@@ -132,3 +135,12 @@ The following improvements are planned for Iteration 3:
 
 ## Project Repository
 GitHub Repository: https://github.com/preethi-ca/cmpt276-project
+
+### Google Sign-In Limitations
+
+- Google sign-in is available for customer accounts.
+- Existing password-based accounts are not automatically linked to Google accounts.
+- Changes to a Google account's email address are not currently supported.
+  Sign-in is rejected and the stored BookEasy email remains unchanged to
+  prevent stale-session identity issues.
+- Password changes are unavailable for Google-managed accounts.

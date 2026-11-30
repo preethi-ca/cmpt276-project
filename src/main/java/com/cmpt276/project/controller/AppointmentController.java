@@ -4,6 +4,11 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Comparator;
 
 import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
@@ -15,12 +20,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import com.cmpt276.project.model.Account;
 import com.cmpt276.project.model.Appointment;
+import com.cmpt276.project.model.AppointmentNoticeResult;
 import com.cmpt276.project.model.GoogleCalendarResult;
 import com.cmpt276.project.owner.model.Salon;
 import com.cmpt276.project.owner.model.SalonService;
 import com.cmpt276.project.owner.service.OwnerService;
 import com.cmpt276.project.repository.AccountRepository;
 import com.cmpt276.project.repository.AppointmentRepository;
+import com.cmpt276.project.service.AppointmentChangeNotifier;
 import com.cmpt276.project.service.BookingService;
 import com.cmpt276.project.service.GoogleCalendarSync;
 import java.time.LocalDate;
@@ -33,12 +40,14 @@ public class AppointmentController {
     private final OwnerService ownerService;
     private final BookingService bookingService;
     private final GoogleCalendarSync calendarSync;
-    public AppointmentController(AppointmentRepository appointmentRepository,AccountRepository accountRepository, OwnerService ownerService, BookingService bookingService, GoogleCalendarSync calendarSync){
+    private final AppointmentChangeNotifier notifier;
+    public AppointmentController(AppointmentRepository appointmentRepository,AccountRepository accountRepository, OwnerService ownerService, BookingService bookingService, GoogleCalendarSync calendarSync, AppointmentChangeNotifier notifier){
         this.appointmentRepository = appointmentRepository;
         this.accountRepository = accountRepository;
         this.ownerService = ownerService;
         this.bookingService = bookingService;
         this.calendarSync = calendarSync;
+        this.notifier = notifier;
     }
 
     //show all appointments the customer has
@@ -52,13 +61,42 @@ public class AppointmentController {
         }
         Account customer = customerOpt.get();
         List<Appointment> appointments = appointmentRepository.findByCustomer(customer);
+        
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("America/Vancouver"));
+
+        //create separate lists for upcoming and past appointments
+        List<Appointment> upcomingAppointments = new ArrayList<>();
+        List<Appointment> pastAppointments = new ArrayList<>();
+
+        //Separate appointments based on their scheduled date and time
+        for (Appointment appointment : appointments) {
+            LocalDateTime appointmentDateTime = LocalDateTime.of(
+                    appointment.getAppointmentDate(),
+                    LocalTime.parse(appointment.getAppointmentTime())
+            );
+
+            if (!appointmentDateTime.isBefore(now)) {
+                upcomingAppointments.add(appointment);
+            } else {
+                pastAppointments.add(appointment);
+            }
+        }
+
+        //Sort appointments by date and time
+        Comparator<Appointment> appointmentDateTimeComparator = Comparator.comparing(Appointment::getAppointmentDate)
+            .thenComparing(appointment -> LocalTime.parse(appointment.getAppointmentTime()));
+
+        upcomingAppointments.sort(appointmentDateTimeComparator);
+        pastAppointments.sort(appointmentDateTimeComparator.reversed());
+        
         Map<Integer, String> salonNames = new HashMap<>();
         for (Appointment appointment : appointments){ 
             Salon salon = ownerService.findPublicSalon(appointment.getSalonId()); 
             salonNames.put(appointment.getId(), salon.getName());
         }
         model.addAttribute("salonNames", salonNames);
-        model.addAttribute("appointments", appointmentRepository.findByCustomer(customer));
+        model.addAttribute("upcomingAppointments", upcomingAppointments);
+        model.addAttribute("pastAppointments", pastAppointments);
         return "customer/my-appointments";
     }
 
@@ -94,6 +132,76 @@ public class AppointmentController {
         return "customer/appointment-details";
     }
 
+    //Rebooking past apppointments
+    @GetMapping("/customer/appointments/rebook")
+    public String rebookAppointment(@RequestParam int id, Authentication authentication, RedirectAttributes redirectAttributes) {
+        Optional<Account> customerOpt = accountRepository.findByEmail(authentication.getName());
+        if (!customerOpt.isPresent()) {
+            throw new IllegalArgumentException("Customer account not found");
+        }
+        Account customer = customerOpt.get();
+
+        Optional<Appointment> appointmentOpt = appointmentRepository.findByIdAndCustomer(id, customer);
+        if (!appointmentOpt.isPresent()) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Appointment not found."
+            );
+            return "redirect:/customer/appointments";
+        }
+
+        Appointment appointment = appointmentOpt.get();
+
+        // Check whether the original appointment is in the past
+        LocalDateTime now = LocalDateTime.now(ZoneId.of("America/Vancouver"));
+
+        LocalDateTime appointmentDateTime = LocalDateTime.of(
+                appointment.getAppointmentDate(),
+                LocalTime.parse(appointment.getAppointmentTime())
+        );
+
+        if (!appointmentDateTime.isBefore(now)) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "Only past appointments can be rebooked."
+            );
+            return "redirect:/customer/appointments";
+        }
+
+        //find the original salon
+        Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
+        if (salon == null) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "This salon is no longer available for booking."
+            );
+            return "redirect:/customer/appointments";
+        }
+
+        //check if the original service still exists at this salon
+        SalonService originalService = null;
+        for (SalonService service : salon.getServices()) {
+            if (service.getId().equals(appointment.getServiceId())) {
+                originalService = service;
+                break;
+            }
+        }
+
+        if (originalService == null) {
+            redirectAttributes.addFlashAttribute(
+                    "errorMessage",
+                    "This service is no longer offered by the salon."
+            );
+            return "redirect:/customer/appointments";
+        }
+
+        //redirect to the existing booking page with the original salon and service selected
+        redirectAttributes.addAttribute("service", appointment.getServiceId());
+        redirectAttributes.addAttribute("salon", salon.getSlug());
+
+        return "redirect:/customer/booking";
+    }
+
     //Show the page for editing an appointment
     @GetMapping("/customer/appointments/edit")
     public String editAppointmentPage(@RequestParam int id, Authentication authentication, Model model) {
@@ -113,8 +221,9 @@ public class AppointmentController {
         //load the salon and available time slots, excluding the current appointment
         Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
         List<String> availableTimes = bookingService.getAvailableTimes(
-                salon.getSlug(),
+                salon,
                 appointment.getAppointmentDate(),
+                appointment.getDurationMinutes(),
                 appointment.getId()
         );
 
@@ -142,7 +251,7 @@ public class AppointmentController {
         Appointment appointment = appointmentOpt.get();
         Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
         LocalDate selectedDate = LocalDate.parse(date);
-        return bookingService.getAvailableTimes(salon.getSlug(), selectedDate, appointment.getId());
+        return bookingService.getAvailableTimes(salon, selectedDate, appointment.getDurationMinutes(), appointment.getId());
     }
 
     //Cancel appointment
@@ -158,12 +267,27 @@ public class AppointmentController {
         //Show a success message
         redirectAttributes.addFlashAttribute("message", "Your appointment has been cancelled");
         redirectAttributes.addFlashAttribute("calendarMessage", calendarSync.removeFeedback(calendarResult));
+
+        AppointmentNoticeResult noticeResult = notifier.sendCancelled(appointment);
+        redirectAttributes.addFlashAttribute("emailMessage", noticeResult.getEmailMessage());
+        redirectAttributes.addFlashAttribute("smsMessage", noticeResult.getSmsMessage());
         return "redirect:/customer/appointments";
     }
 
     //Handles editing an existing appointment (date and time)
     @PostMapping("/customer/appointments/edit")
     public String updateAppointment(@RequestParam int id, @RequestParam String appointmentDate, @RequestParam String appointmentTime, Authentication authentication, RedirectAttributes redirectAttributes) {
+        // updateAppointment changes the same appointment object, so keep the old date and time first
+        LocalDate previousDate = null;
+        String previousTime = null;
+        Optional<Account> customerOpt = accountRepository.findByEmail(authentication.getName());
+        if (customerOpt.isPresent()) {
+            Optional<Appointment> appointmentOpt = appointmentRepository.findByIdAndCustomer(id, customerOpt.get());
+            if (appointmentOpt.isPresent()) {
+                previousDate = appointmentOpt.get().getAppointmentDate();
+                previousTime = appointmentOpt.get().getAppointmentTime();
+            }
+        }
         Appointment appointment;
         try {
             appointment = bookingService.updateAppointment(id, appointmentDate, appointmentTime, authentication.getName());
@@ -176,6 +300,13 @@ public class AppointmentController {
         // Google Calendar runs after the change is saved, a failure only changes the message
         GoogleCalendarResult calendarResult = calendarSync.updateBooking(appointment);
         redirectAttributes.addFlashAttribute("calendarMessage", calendarSync.updateFeedback(calendarResult));
+
+        // saving the same slot again is allowed, the customer only hears about a real move
+        if (!appointment.getAppointmentDate().equals(previousDate) || !appointment.getAppointmentTime().equals(previousTime)) {
+            AppointmentNoticeResult noticeResult = notifier.sendRescheduled(appointment, previousDate, previousTime);
+            redirectAttributes.addFlashAttribute("emailMessage", noticeResult.getEmailMessage());
+            redirectAttributes.addFlashAttribute("smsMessage", noticeResult.getSmsMessage());
+        }
         return "redirect:/customer/appointments/details?id=" + id;
     }
 

@@ -11,7 +11,6 @@ import org.springframework.security.oauth2.core.OAuth2AuthenticationException;
 import org.springframework.security.oauth2.core.oidc.OidcIdToken;
 import org.springframework.security.oauth2.core.oidc.user.DefaultOidcUser;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.dao.DataIntegrityViolationException;
 
 import java.time.Instant;
 import java.util.List;
@@ -175,28 +174,27 @@ class GoogleLoginServiceTests {
         }
 
         @Test
-        void shouldUpdateChangedGoogleEmail() {
+        void shouldRejectChangedGoogleEmail() {
                 Account account = createExistingAccount(RoleType.CUSTOMER);
                 String newEmail = "changed@test.com";
 
                 when(accountRepository.findByGoogleSubject(SUBJECT))
                                 .thenReturn(Optional.of(account));
 
-                when(accountRepository.findByEmail(newEmail))
-                                .thenReturn(Optional.empty());
+                OAuth2AuthenticationException exception = assertThrows(
+                                OAuth2AuthenticationException.class,
+                                () -> googleLoginService.processGoogleUser(
+                                                createGoogleUser(newEmail, true)));
 
-                when(accountRepository.saveAndFlush(account))
-                                .thenReturn(account);
+                assertEquals("email_changed",
+                                exception.getError().getErrorCode());
 
-                OidcUser result = googleLoginService.processGoogleUser(
-                                createGoogleUser(newEmail, true));
-
-                assertEquals(newEmail, result.getName());
-                assertEquals(newEmail, account.getEmail());
+                assertEquals(EMAIL, account.getEmail());
                 assertEquals(SUBJECT, account.getGoogleSubject());
                 assertEquals(RoleType.CUSTOMER, account.getRoleType());
 
-                verify(accountRepository).saveAndFlush(account);
+                verify(accountRepository, never())
+                                .saveAndFlush(any(Account.class));
         }
 
         @Test
@@ -204,27 +202,21 @@ class GoogleLoginServiceTests {
                 Account account = createExistingAccount(RoleType.CUSTOMER);
                 String newEmail = "changed@test.com";
 
-                Account otherAccount = new Account(
-                                "Other Customer",
-                                newEmail,
-                                "hashed-password",
-                                RoleType.CUSTOMER);
-
                 when(accountRepository.findByGoogleSubject(SUBJECT))
                                 .thenReturn(Optional.of(account));
-
-                when(accountRepository.findByEmail(newEmail))
-                                .thenReturn(Optional.of(otherAccount));
 
                 OAuth2AuthenticationException exception = assertThrows(
                                 OAuth2AuthenticationException.class,
                                 () -> googleLoginService.processGoogleUser(
                                                 createGoogleUser(newEmail, true)));
 
-                assertEquals("account_link_required",
+                assertEquals("email_changed",
                                 exception.getError().getErrorCode());
 
                 assertEquals(EMAIL, account.getEmail());
+
+                verify(accountRepository, never())
+                                .findByEmail(anyString());
 
                 verify(accountRepository, never())
                                 .saveAndFlush(any(Account.class));
@@ -283,29 +275,5 @@ class GoogleLoginServiceTests {
 
                 assertTrue(result.getAuthorities().stream()
                                 .anyMatch(authority -> authority.getAuthority().equals("ROLE_SALONOWNER")));
-        }
-
-        @Test
-        void shouldRejectConcurrentGoogleEmailCollision() {
-                Account account = createExistingAccount(RoleType.CUSTOMER);
-                String newEmail = "changed@test.com";
-
-                when(accountRepository.findByGoogleSubject(SUBJECT))
-                                .thenReturn(Optional.of(account));
-
-                when(accountRepository.findByEmail(newEmail))
-                                .thenReturn(Optional.empty());
-
-                when(accountRepository.saveAndFlush(account))
-                                .thenThrow(new DataIntegrityViolationException(
-                                                "Duplicate email"));
-
-                OAuth2AuthenticationException exception = assertThrows(
-                                OAuth2AuthenticationException.class,
-                                () -> googleLoginService.processGoogleUser(
-                                                createGoogleUser(newEmail, true)));
-
-                assertEquals("account_link_required",
-                                exception.getError().getErrorCode());
         }
 }
