@@ -10,9 +10,41 @@
     </head>
 
     <body>
-        <main class="container py-5">
-        <div class="d-flex justify-content-between align-items-center mb-4">
+        <div class="customer-page-layout">
+
+            <!--left sidebar -->
+            <aside class="customer-sidebar">
+                <a th:href="@{/customer/dashboard}" class="sidebar-brand">
+                    BookEasy
+                </a>
+
+                <nav class="sidebar-nav">
+                    <a th:href="@{/customer/dashboard}" class="sidebar-link">
+                        Dashboard
+                    </a>
+
+                    <a th:href="@{/customer/appointments}" class="sidebar-link active">
+                        My Appointments
+                    </a>
+
+                    <a th:href="@{/account-settings}" class="sidebar-link">
+                        Account Settings
+                    </a>
+                </nav>
+
+                <div class="sidebar-bottom">
+                    <form th:action="@{/logout}" method="post">
+                        <button type="submit" class="sidebar-link sidebar-logout">
+                            Sign Out
+                        </button>
+                    </form>
+                </div>
+            </aside>
+
+        <main class="customer-main">
+        <div class="customer-welcome-card">
             <h1>Edit Appointment</h1>
+            <p>Update the date and time of your booking</p>
         </div>
 
         <div class="card shadow-sm">
@@ -87,6 +119,7 @@
             </div>
         </div>
         </main>
+        </div>
 
         <!-- load the JavaScript for editing appointments -->
         <script th:src="@{/js/edit-appointment.js}"></script>
