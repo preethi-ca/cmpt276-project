@@ -128,7 +128,7 @@ class AppointmentChangeNoticeTests {
     @Test
     void rescheduleSendsEmailAndText() throws Exception {
         Appointment appointment = appointmentRepository.save(
-                new Appointment("Haircut", "change-notice-service", "change-notice-salon", DATE, "10:00", alex));
+                new Appointment("Haircut", "change-notice-service", "change-notice-salon", DATE, "10:00", alex, new BigDecimal("25.00"), 60));
         when(emailSender.send(any(BookingConfirmationMessage.class))).thenReturn(BookingEmailResult.ACCEPTED);
         when(smsSender.send(anyString(), anyString())).thenReturn(BookingSmsResult.ACCEPTED);
 

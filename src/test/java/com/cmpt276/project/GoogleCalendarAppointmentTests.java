@@ -203,7 +203,7 @@ class GoogleCalendarAppointmentTests {
     }
 
     private Appointment saveAppointment(Account customer, String eventId, String time) {
-        Appointment appointment = new Appointment("Haircut", "calendar-edit-service", "calendar-edit-salon", DATE, time, customer);
+        Appointment appointment = new Appointment("Haircut", "calendar-edit-service", "calendar-edit-salon", DATE, time, customer, new BigDecimal("25.00"), 60);
         appointment.setGoogleEventId(eventId);
         return appointmentRepository.save(appointment);
     }

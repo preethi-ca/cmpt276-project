@@ -63,59 +63,75 @@
                 <span th:text="${appointment.serviceName}"></span>
             </p>
 
-            <div class="alert alert-info">
-                <strong>Want to change your service?</strong>
-                Editing an appointment only allows you to change the date and time. 
-                If you would like a different service, please cancel your current appointment and book a new one.
+            <!--Show a warning if the salon owner changed the original service -->
+            <div th:if="${serviceChanged}" class="alert alert-warning" role="alert">
+                <strong>This appointment can no longer be edited.</strong>
+                <p class="mb-2">
+                    The salon has changed or removed the service you originally booked.
+                    Your existing appointment will remain unchanged.
+                </p>
+                <p class="mb-0">
+                    You can keep your original appointment or cancel it and book the updated service separately.
+                </p>
             </div>
 
-            <!--Form for updating the appointment date and time -->
-            <form id="editAppointmentForm" th:action="@{/customer/appointments/edit}" method="post" th:attr="data-appointment-id=${appointment.id}">
-                <input
-                    type="hidden"
-                    name="id"
-                    th:value="${appointment.id}"/>
+            <!-- Show the normal editing form only if the service has not changed -->
+            <div th:unless="${serviceChanged}">
 
-                <div class="mb-3">
-                <label for="appointmentDate" class="form-label">Appointment Date</label>
-                <input
-                    type="date"
-                    class="form-control"
-                    id="appointmentDate"
-                    name="appointmentDate"
-                    th:value="${appointment.appointmentDate}"
-                    th:attr="min=${minDate}"
-                    required/>
+                <div class="alert alert-info">
+                    <strong>Want to change your service?</strong>
+                    Editing an appointment only allows you to change the date and time. 
+                    If you would like a different service, please cancel your current appointment and book a new one.
                 </div>
 
-                <div class="mb-3">
-                <label for="appointmentTime" class="form-label">Appointment Time</label>
-                <select
-                    class="form-select"
-                    id="appointmentTime"
-                    name="appointmentTime"
-                    required>
+                <!--Form for updating the appointment date and time -->
+                <form id="editAppointmentForm" th:action="@{/customer/appointments/edit}" method="post" th:attr="data-appointment-id=${appointment.id}">
+                    <input
+                        type="hidden"
+                        name="id"
+                        th:value="${appointment.id}"/>
 
-                    <option
-                        th:each="time : ${availableTimes}"
-                        th:value="${time}"
-                        th:text="${time}"
-                        th:selected="${time == appointment.appointmentTime}">
-                    </option>
-                </select>
+                    <div class="mb-3">
+                    <label for="appointmentDate" class="form-label">Appointment Date</label>
+                    <input
+                        type="date"
+                        class="form-control"
+                        id="appointmentDate"
+                        name="appointmentDate"
+                        th:value="${appointment.appointmentDate}"
+                        th:attr="min=${minDate}"
+                        required/>
+                    </div>
 
-                <div id="availabilityMessage" class="form-text" aria-live="polite"></div>
+                    <div class="mb-3">
+                    <label for="appointmentTime" class="form-label">Appointment Time</label>
+                    <select
+                        class="form-select"
+                        id="appointmentTime"
+                        name="appointmentTime"
+                        required>
+
+                        <option
+                            th:each="time : ${availableTimes}"
+                            th:value="${time}"
+                            th:text="${time}"
+                            th:selected="${time == appointment.appointmentTime}">
+                        </option>
+                    </select>
+
+                    <div id="availabilityMessage" class="form-text" aria-live="polite"></div>
+                    </div>
+
+                    <!--navigation buttons-->
+                    <button type="submit" class="btn btn-primary">
+                        Save Changes
+                    </button>
+                
+                </form>
                 </div>
-
-                <!--navigation buttons-->
-                <button type="submit" class="btn btn-primary">
-                    Save Changes
-                </button>
-
                 <a th:href="@{/customer/appointments/details(id=${appointment.id})}" class="btn btn-outline-secondary">
                     Back to Appointment Details
                 </a>
-            </form>
             </div>
         </div>
         </main>

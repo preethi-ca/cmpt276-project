@@ -29,6 +29,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import com.cmpt276.project.owner.model.OpeningDay;
+import java.math.BigDecimal;
 
 @ExtendWith(MockitoExtension.class)
 class BookingServiceTests {
@@ -215,17 +216,19 @@ class BookingServiceTests {
             .thenReturn(Optional.of(customer));
         when(ownerService.findPublicSalonBySlug("magiccuts-salon"))
             .thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
         when(selectedService.getId()).thenReturn("service1");
+        when(selectedService.getDurationMinutes()).thenReturn(90);
         when(selectedService.getName()).thenReturn("Haircut");
         when(appointmentRepository.findBySalonIdAndAppointmentDate("salon1", tomorrow))
             .thenReturn(List.of());
 
-        // 10:00 AM tomorrow should be allowed, even though it is earlier than 11:00 AM today
+        //9:00 AM tomorrow should be allowed, even though it is earlier than 11:00 AM today
         bookingService.bookAppointment(
             "service1",
             "magiccuts-salon",
             tomorrow.toString(),
-            "10:00",
+            "09:00",
             "alex@example.com"
         );
 
@@ -254,6 +257,7 @@ class BookingServiceTests {
             .thenReturn(Optional.of(customer));
         when(ownerService.findPublicSalonBySlug("magiccuts-salon"))
             .thenReturn(salon);
+        when(ownerService.lockSalonForBooking(salon)).thenReturn(salon);
 
         // The salon offers service2, not the requested service1
         when(availableService.getId()).thenReturn("service2");
@@ -289,7 +293,22 @@ class BookingServiceTests {
         when(appointment.getDurationMinutes()).thenReturn(120);
         when(appointment.getSalonId()).thenReturn("salon1");
 
+        //Set the original service details saved in the appointment
+        when(appointment.getServiceId()).thenReturn("service1");
+        when(appointment.getServiceName()).thenReturn("Haircut");
+        when(appointment.getBookedPrice()).thenReturn(new BigDecimal("30.00"));
+        when(appointment.getAppointmentTime()).thenReturn("09:00");
+
         Salon salon = createTestSalon(date);
+
+        //Give the salon the same service details as the original appointment
+        SalonService originalService = mock(SalonService.class);
+        when(originalService.getId()).thenReturn("service1");
+        when(originalService.getName()).thenReturn("Haircut");
+        when(originalService.getPrice()).thenReturn(new BigDecimal("30.00"));
+        when(originalService.getDurationMinutes()).thenReturn(120);
+
+        salon.setServices(List.of(originalService));
 
         when(accountRepository.findByEmail("alex@example.com"))
             .thenReturn(Optional.of(customer));
@@ -325,12 +344,27 @@ class BookingServiceTests {
         when(appointment.getDurationMinutes()).thenReturn(120);
         when(appointment.getSalonId()).thenReturn("salon1");
 
+        //Set the original service details saved in the appointment
+        when(appointment.getServiceId()).thenReturn("service1");
+        when(appointment.getServiceName()).thenReturn("Haircut");
+        when(appointment.getBookedPrice()).thenReturn(new BigDecimal("30.00"));
+        when(appointment.getAppointmentTime()).thenReturn("09:00");
+
         Appointment bookedAppointment = mock(Appointment.class);
         when(bookedAppointment.getId()).thenReturn(99);
         when(bookedAppointment.getDurationMinutes()).thenReturn(30);
         when(bookedAppointment.getAppointmentTime()).thenReturn("11:00");
 
         Salon salon = createTestSalon(date);
+
+        //Give the salon the same service details as the original appointment
+        SalonService originalService = mock(SalonService.class);
+        when(originalService.getId()).thenReturn("service1");
+        when(originalService.getName()).thenReturn("Haircut");
+        when(originalService.getPrice()).thenReturn(new BigDecimal("30.00"));
+        when(originalService.getDurationMinutes()).thenReturn(120);
+
+        salon.setServices(List.of(originalService));
 
         when(accountRepository.findByEmail("alex@example.com"))
             .thenReturn(Optional.of(customer));
@@ -368,9 +402,15 @@ class BookingServiceTests {
         when(appointmentRepository.findByIdAndCustomer(42, customer))
             .thenReturn(Optional.of(appointment));
 
-        assertThrows(IllegalArgumentException.class, () ->
-            bookingService.updateAppointment(42, pastDate.toString(), "11:00", "alex@example.com")
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+            bookingService.updateAppointment(
+                42, pastDate.toString(), "11:00", "alex@example.com"
+            )
         );
+
+        //Confirm that the past date validation caused the rejection
+        assertEquals("Sorry, this date has already passed.", exception.getMessage());
+
         verify(appointment, never()).setAppointmentDate(any());
         verify(appointment, never()).setAppointmentTime(any());
         verify(appointmentRepository, never()).save(any(Appointment.class));

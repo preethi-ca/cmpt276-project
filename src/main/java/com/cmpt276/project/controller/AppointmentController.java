@@ -220,18 +220,25 @@ public class AppointmentController {
 
         //load the salon and available time slots, excluding the current appointment
         Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
-        List<String> availableTimes = bookingService.getAvailableTimes(
-                salon,
-                appointment.getAppointmentDate(),
-                appointment.getDurationMinutes(),
-                appointment.getId()
-        );
-
+        boolean serviceChanged = bookingService.hasServiceChanged(appointment, salon);
+        
         //give the appointment details and available times to the edit page
         model.addAttribute("appointment", appointment);
         model.addAttribute("salon", salon);
-        model.addAttribute("availableTimes", availableTimes);
-        model.addAttribute("minDate", LocalDate.now().toString());
+        model.addAttribute("serviceChanged", serviceChanged);
+        model.addAttribute("minDate", LocalDate.now(ZoneId.of("America/Vancouver")).toString());
+        
+        //only load available times if the customer is allowed to edit
+        if (!serviceChanged) {
+            List<String> availableTimes = bookingService.getAvailableTimes(
+                    salon,
+                    appointment.getAppointmentDate(),
+                    appointment.getDurationMinutes(),
+                    appointment.getId(),
+                    appointment.getAppointmentTime()
+            );
+            model.addAttribute("availableTimes", availableTimes);
+        }
         return "customer/edit-appointment";
     }
 
@@ -250,8 +257,12 @@ public class AppointmentController {
         }
         Appointment appointment = appointmentOpt.get();
         Salon salon = ownerService.findPublicSalon(appointment.getSalonId());
+        //Don't provide new time slots if the original service has changed
+        if (bookingService.hasServiceChanged(appointment, salon)) {
+            return List.of();
+        }
         LocalDate selectedDate = LocalDate.parse(date);
-        return bookingService.getAvailableTimes(salon, selectedDate, appointment.getDurationMinutes(), appointment.getId());
+        return bookingService.getAvailableTimes(salon, selectedDate, appointment.getDurationMinutes(), appointment.getId(), appointment.getAppointmentTime());
     }
 
     //Cancel appointment

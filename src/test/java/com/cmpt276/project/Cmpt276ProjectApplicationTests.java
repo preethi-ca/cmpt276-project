@@ -510,10 +510,10 @@ class Cmpt276ProjectApplicationTests {
             var failure = assertThrows(ExecutionException.class, () -> competingResult.get(5, SECONDS));
             assertInstanceOf(IllegalArgumentException.class, failure.getCause());
             assertTrue(failure.getCause().getMessage().contains("appointment time is no longer available"));
-            bookings.bookAppointment(secondServiceId, salon.getSlug(), date, "12:00", second.getEmail());
+            bookings.bookAppointment(secondServiceId, salon.getSlug(), date, "11:00", second.getEmail());
             var bookedStarts = appointments.findBySalonIdAndAppointmentDate(salon.getId(), LocalDate.parse(date))
                     .stream().map(Appointment::getAppointmentTime).sorted().toList();
-            assertEquals(reschedule ? List.of("09:00", "12:00", "13:30") : List.of("09:00", "12:00"), bookedStarts);
+            assertEquals(reschedule ? List.of("09:00", "11:00", "13:30") : List.of("09:00", "11:00"), bookedStarts);
         } finally {
             allowCommit.countDown();
             workers.shutdownNow();
