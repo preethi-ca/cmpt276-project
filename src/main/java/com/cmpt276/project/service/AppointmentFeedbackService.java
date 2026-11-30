@@ -6,6 +6,7 @@ import com.cmpt276.project.repository.AppointmentFeedbackRepository;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -62,6 +63,11 @@ public class AppointmentFeedbackService {
         if (comment != null && comment.length() > 500) {
             throw new IllegalArgumentException("Your comment can be up to 500 characters.");
         }
-        return feedbackRepository.save(new AppointmentFeedback(appointment, rating, comment));
+        try {
+            return feedbackRepository.saveAndFlush(new AppointmentFeedback(appointment, rating, comment));
+        } catch (DataIntegrityViolationException e) {
+            // a double click can get past hasFeedback before the first save lands
+            throw new IllegalArgumentException("You already sent feedback for this appointment.");
+        }
     }
 }

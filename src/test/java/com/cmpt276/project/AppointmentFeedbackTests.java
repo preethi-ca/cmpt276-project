@@ -10,6 +10,7 @@ import com.cmpt276.project.owner.store.SalonStore;
 import com.cmpt276.project.repository.AccountRepository;
 import com.cmpt276.project.repository.AppointmentFeedbackRepository;
 import com.cmpt276.project.repository.AppointmentRepository;
+import com.cmpt276.project.service.AppointmentFeedbackService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -18,10 +19,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.*;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -153,6 +156,21 @@ class AppointmentFeedbackTests {
 
         // sendsFeedbackOnlyOnce counts every saved feedback row
         feedbackRepository.deleteAll(List.of(own, other));
+    }
+
+    @Test
+    void doubleSubmitShowsAlreadySent() {
+        AppointmentFeedbackRepository repository = mock(AppointmentFeedbackRepository.class);
+        AppointmentFeedbackService service = new AppointmentFeedbackService(repository);
+        Appointment appointment = new Appointment(
+                "Haircut", "feedback-service", "feedback-salon", LocalDate.now().minusDays(3), "10:00", null);
+        when(repository.existsByAppointmentId(anyInt())).thenReturn(false);
+        when(repository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("duplicate appointment"));
+
+        IllegalArgumentException error = assertThrows(IllegalArgumentException.class,
+                () -> service.saveFeedback(appointment, 5, "Great cut"));
+
+        assertEquals("You already sent feedback for this appointment.", error.getMessage());
     }
 
     private void saveSalon() {
